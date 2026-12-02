@@ -1,0 +1,472 @@
+"""One self checkout lane: cart, payment, change, and what the screens see.
+
+The rules that make cash work without a cashier:
+
+1. The machine only takes a note or coin it can give change for. Before
+   every insert it works out, from what is really in its recyclers,
+   which pieces it could still take, and inhibits the rest on the
+   validator. The screen shows that list, so nobody pushes in a €50 the
+   machine would have to spit back.
+2. Cash and card mix. Put in what cash you have and pay the rest by card.
+3. A jam or an empty hopper never strands the customer. Whatever change
+   could not come out is printed as a voucher code, redeemable at any
+   lane by scanning it.
+"""
+
+import asyncio
+import json
+import secrets
+import time
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from .change import make_change
+from .devices import CardTerminal, CashAcceptor, CashDispenser
+from .inventory import Inventory
+from .money import fmt, label, value
+
+VOUCHER_PREFIX = "CL-"
+
+
+@dataclass
+class Session:
+    id: str
+    state: str = "scanning"  # scanning, cash, card, dispensing, done
+    items: list[dict] = field(default_factory=list)
+    cash_in: list[int] = field(default_factory=list)
+    card_paid: int = 0
+    card_ref: str | None = None
+    vouchers_in: list[dict] = field(default_factory=list)
+    change_due: int = 0
+    change_given: dict[int, int] = field(default_factory=dict)
+    voucher_out: dict | None = None
+    cancelled: bool = False
+    started: float = field(default_factory=time.time)
+
+    @property
+    def total(self) -> int:
+        return sum(i["price"] * i["qty"] for i in self.items)
+
+    @property
+    def cash_total(self) -> int:
+        return sum(self.cash_in)
+
+    @property
+    def voucher_total(self) -> int:
+        return sum(v["amount"] for v in self.vouchers_in)
+
+    @property
+    def paid(self) -> int:
+        return self.cash_total + self.card_paid + self.voucher_total
+
+    @property
+    def remaining(self) -> int:
+        return max(0, self.total - self.paid)
+
+
+class LaneError(Exception):
+    pass
+
+
+class Lane:
+    def __init__(self, data_dir: Path, acceptor: CashAcceptor, dispenser: CashDispenser,
+                 card: CardTerminal, lane_id: str = "Lane 1"):
+        self.lane_id = lane_id
+        self.data_dir = data_dir
+        data_dir.mkdir(parents=True, exist_ok=True)
+        self.inventory = Inventory(data_dir / "inventory.json")
+        self.acceptor, self.dispenser, self.card = acceptor, dispenser, card
+        acceptor.on_credit = self._on_credit
+        acceptor.on_reject = self._on_reject
+        acceptor.escrow_check = self.can_accept
+
+        self.catalog = json.loads((data_dir / "catalog.json").read_text(encoding="utf-8"))
+        self._by_code = {p.get("barcode") or p["code"]: p for p in self.catalog}
+        self._vouchers_path = data_dir / "vouchers.json"
+        self.vouchers: dict[str, dict] = (
+            json.loads(self._vouchers_path.read_text()) if self._vouchers_path.exists() else {}
+        )
+        self._tx_path = data_dir / "transactions.jsonl"
+
+        self.session = Session(id=self._new_id())
+        self.events: list[dict] = []
+        self.message: dict | None = None
+        self._msg_seq = 0
+        self._listeners: set[asyncio.Queue] = set()
+        self._lock = asyncio.Lock()
+
+    # ------------------------------------------------------------------
+    # helpers
+    @staticmethod
+    def _new_id() -> str:
+        return time.strftime("%Y%m%d-%H%M%S") + "-" + secrets.token_hex(2)
+
+    def _log(self, text: str, level: str = "info") -> None:
+        self.events.append({"ts": time.time(), "text": text, "level": level})
+        del self.events[:-80]
+
+    def _say(self, text: str, level: str = "info") -> None:
+        self._msg_seq += 1
+        self.message = {"id": self._msg_seq, "text": text, "level": level}
+
+    def _require(self, *states: str) -> None:
+        if self.session.state not in states:
+            raise LaneError(f"Not possible while {self.session.state}")
+
+    # ------------------------------------------------------------------
+    # live updates
+    def subscribe(self) -> asyncio.Queue:
+        q: asyncio.Queue = asyncio.Queue(maxsize=50)
+        self._listeners.add(q)
+        return q
+
+    def unsubscribe(self, q: asyncio.Queue) -> None:
+        self._listeners.discard(q)
+
+    async def broadcast(self) -> None:
+        snap = self.snapshot()
+        for q in list(self._listeners):
+            if q.full():
+                q.get_nowait()
+            q.put_nowait(snap)
+
+    # ------------------------------------------------------------------
+    # the core rule
+    def can_accept(self, denom: int) -> bool:
+        """Could the machine take this piece right now and still give change?"""
+        s = self.session
+        if s.state != "cash" or denom not in self.acceptor.accepted:
+            return False
+        due = s.remaining
+        if due <= 0:
+            return False
+        if denom <= due:
+            return True
+        if self.dispenser.fault:
+            return False  # cannot pay anything out until staff clear it
+        return make_change(denom - due, self.inventory.dispensable(), optimal=False) is not None
+
+    def accepted_now(self) -> list[dict]:
+        return [{"denom": d, "ok": self.can_accept(d)} for d in sorted(self.acceptor.accepted, reverse=True)]
+
+    async def _refresh_allowed(self) -> None:
+        await self.acceptor.set_allowed({d for d in self.acceptor.accepted if self.can_accept(d)})
+
+    # ------------------------------------------------------------------
+    # cart
+    async def scan(self, code: str) -> None:
+        code = code.strip()
+        async with self._lock:
+            self._require("scanning")
+            if code.upper().startswith(VOUCHER_PREFIX):
+                self._redeem_voucher(code.upper())
+            else:
+                product = self._by_code.get(code)
+                if not product:
+                    self._say(f"Unknown item ({code}). Please ask for help.", "error")
+                    self._log(f"Unknown barcode {code}", "warn")
+                else:
+                    for item in self.session.items:
+                        if item["code"] == code:
+                            item["qty"] += 1
+                            break
+                    else:
+                        self.session.items.append({"code": code, "name": product["name"],
+                                                   "price": product["price"], "qty": 1})
+                    self.message = None
+        await self.broadcast()
+
+    async def set_qty(self, code: str, qty: int) -> None:
+        async with self._lock:
+            self._require("scanning")
+            items = self.session.items
+            for item in items:
+                if item["code"] == code:
+                    item["qty"] = max(0, min(qty, 99))
+            self.session.items = [i for i in items if i["qty"] > 0]
+        await self.broadcast()
+
+    def _redeem_voucher(self, code: str) -> None:
+        v = self.vouchers.get(code)
+        if not v or v["used"]:
+            self._say("This voucher is not valid or was already used.", "error")
+            return
+        if any(x["code"] == code for x in self.session.vouchers_in):
+            return
+        self.session.vouchers_in.append({"code": code, "amount": v["amount"]})
+        self._say(f"Voucher {code} applied: {fmt(v['amount'])}.", "ok")
+
+    def _issue_voucher(self, amount: int, why: str) -> dict:
+        code = VOUCHER_PREFIX + secrets.token_hex(4).upper()
+        v = {"code": code, "amount": amount, "why": why, "used": False, "issued": time.time()}
+        self.vouchers[code] = v
+        self._vouchers_path.write_text(json.dumps(self.vouchers, indent=1))
+        self._log(f"Voucher {code} issued for {fmt(amount)} ({why})", "warn")
+        return v
+
+    # ------------------------------------------------------------------
+    # paying
+    async def pay_cash(self) -> None:
+        async with self._lock:
+            self._require("scanning")
+            if not self.session.items:
+                raise LaneError("Scan an item first")
+            if self.session.remaining == 0:
+                raise LaneError("Nothing left to pay")
+            self.session.state = "cash"
+            self.message = None
+            await self._refresh_allowed()
+            await self.acceptor.enable()
+            self._log(f"Cash payment started, {fmt(self.session.remaining)} due")
+        await self.broadcast()
+
+    async def pay_card(self) -> None:
+        async with self._lock:
+            self._require("scanning", "cash")
+            s = self.session
+            if not s.items or s.remaining == 0:
+                raise LaneError("Nothing to pay")
+            came_from = s.state
+            await self.acceptor.disable()
+            s.state = "card"
+            self.message = None
+            amount = s.remaining
+            self._log(f"Card payment of {fmt(amount)} started")
+        await self.broadcast()
+
+        ok, ref = await self.card.charge(amount)
+
+        async with self._lock:
+            if ok:
+                s.card_paid += amount
+                s.card_ref = ref
+                self._log(f"Card approved {fmt(amount)} ({ref})", "ok")
+                await self._finish()
+            else:
+                s.state = came_from
+                self._say(f"{ref}. Try again, or use another way to pay.", "error")
+                self._log(f"Card declined for {fmt(amount)}", "warn")
+                if came_from == "cash":
+                    await self._refresh_allowed()
+                    await self.acceptor.enable()
+        await self.broadcast()
+
+    async def finish_without_payment(self) -> None:
+        """When vouchers already cover the whole basket."""
+        async with self._lock:
+            self._require("scanning")
+            if not self.session.items or self.session.remaining:
+                raise LaneError("Something is still left to pay")
+            await self._finish()
+        await self.broadcast()
+
+    async def back_to_cart(self) -> None:
+        """Leave the cash screen before putting any money in."""
+        async with self._lock:
+            self._require("cash")
+            if self.session.cash_in:
+                raise LaneError("Cash already inserted. Pay the rest or cancel for a refund.")
+            await self.acceptor.disable()
+            self.session.state = "scanning"
+        await self.broadcast()
+
+    async def _on_credit(self, denom: int) -> None:
+        async with self._lock:
+            s = self.session
+            if s.state != "cash":
+                # Should not happen (validator disabled), but never lose money.
+                self.inventory.deposit(denom)
+                v = self._issue_voucher(denom, "cash arrived outside payment")
+                self._say(f"Unexpected {label(denom)} kept. Voucher {v['code']} issued.", "warn")
+            else:
+                where = self.inventory.deposit(denom)
+                s.cash_in.append(denom)
+                self.message = None
+                self._log(f"Took {label(denom)} into {where}")
+                if s.remaining == 0:
+                    await self._finish()
+                else:
+                    await self._refresh_allowed()
+        await self.broadcast()
+
+    async def _on_reject(self, denom: int | None, reason: str) -> None:
+        self._say(reason, "warn")
+        self._log(f"Returned {label(denom) if denom else 'unknown piece'}: {reason}", "warn")
+        await self.broadcast()
+
+    async def _finish(self) -> None:
+        """Called with the lock held, once everything is paid."""
+        s = self.session
+        await self.acceptor.disable()
+        overpay = s.paid - s.total
+        # Vouchers are applied before any cash or card, so only they can
+        # exceed the basket on their own. That part is never paid as cash.
+        voucher_excess = max(0, s.voucher_total - s.total)
+        cash_change = overpay - voucher_excess
+        s.change_due = cash_change
+
+        shortfall = 0
+        if cash_change > 0:
+            s.state = "dispensing"
+            await self.broadcast()
+            shortfall = await self._pay_out(cash_change)
+
+        owed = shortfall + voucher_excess
+        if owed:
+            why = "change could not be paid" if shortfall else "voucher larger than basket"
+            s.voucher_out = self._issue_voucher(owed, why)
+        for v in s.vouchers_in:
+            self.vouchers[v["code"]]["used"] = True
+        if s.vouchers_in:
+            self._vouchers_path.write_text(json.dumps(self.vouchers, indent=1))
+
+        s.state = "done"
+        self._record()
+        self._log(f"Sale {s.id} done: {fmt(s.total)}", "ok")
+
+    async def _pay_out(self, amount: int) -> int:
+        """Dispense `amount` from the recyclers. Returns what could not be paid."""
+        s = self.session
+        plan = make_change(amount, self.inventory.dispensable())
+        if plan is None:
+            self._log(f"Could not make {fmt(amount)} from stock", "error")
+            return amount
+        # Take it off the books before paying: if the machine dies halfway,
+        # nothing is counted twice.
+        self.inventory.withdraw(plan)
+        given = await self.dispenser.dispense(plan)
+        undelivered = {d: n - given.get(d, 0) for d, n in plan.items() if n - given.get(d, 0) > 0}
+        if undelivered:
+            # Pieces that never left the hopper are still inside it.
+            for d, n in undelivered.items():
+                self.inventory.stock[d] += n
+            self.inventory.save()
+            self._log(f"Dispenser fault: {self.dispenser.fault}", "error")
+        for d, n in given.items():
+            s.change_given[d] = s.change_given.get(d, 0) + n
+        return amount - value(given)
+
+    async def cancel(self) -> None:
+        async with self._lock:
+            s = self.session
+            if s.state == "scanning":
+                if s.vouchers_in or s.items:
+                    s.items, s.vouchers_in = [], []
+                    self._log("Basket cleared")
+                    self.message = None
+            elif s.state == "cash":
+                await self.acceptor.disable()
+                s.cancelled = True
+                refund = s.cash_total
+                s.change_due = refund
+                if refund:
+                    s.state = "dispensing"
+                    await self.broadcast()
+                    short = await self._pay_out(refund)
+                    if short:
+                        s.voucher_out = self._issue_voucher(short, "refund could not be paid")
+                s.state = "done"
+                self._record()
+                self._log(f"Sale {s.id} cancelled, {fmt(refund)} refunded", "warn")
+            else:
+                raise LaneError(f"Cannot cancel while {s.state}")
+        await self.broadcast()
+
+    async def new_session(self) -> None:
+        async with self._lock:
+            self._require("done")
+            self.session = Session(id=self._new_id())
+            self.message = None
+        await self.broadcast()
+
+    def _record(self) -> None:
+        s = self.session
+        tx = {
+            "id": s.id, "lane": self.lane_id, "ts": time.time(), "cancelled": s.cancelled,
+            "items": s.items, "total": s.total, "cash_in": s.cash_in, "card_paid": s.card_paid,
+            "card_ref": s.card_ref, "vouchers_in": s.vouchers_in,
+            "change_due": s.change_due, "change_given": {str(k): v for k, v in s.change_given.items()},
+            "voucher_out": s.voucher_out["code"] if s.voucher_out else None,
+        }
+        with self._tx_path.open("a", encoding="utf-8") as f:
+            f.write(json.dumps(tx) + "\n")
+
+    # ------------------------------------------------------------------
+    # staff
+    async def refill(self, denom: int, count: int) -> None:
+        async with self._lock:
+            added = self.inventory.refill(denom, count)
+            self._log(f"Staff added {added} x {label(denom)}")
+            if self.session.state == "cash":
+                await self._refresh_allowed()
+        await self.broadcast()
+
+    async def load_float(self) -> None:
+        async with self._lock:
+            self.inventory.load_standard_float()
+            self._log("Staff loaded the standard float")
+            if self.session.state == "cash":
+                await self._refresh_allowed()
+        await self.broadcast()
+
+    async def empty_cashbox(self) -> None:
+        async with self._lock:
+            taken = self.inventory.empty_cashbox()
+            self._log(f"Staff emptied the cashbox: {fmt(taken)}")
+        await self.broadcast()
+
+    async def clear_fault(self) -> None:
+        async with self._lock:
+            await self.dispenser.clear_fault()
+            self._log("Staff cleared the dispenser fault")
+            if self.session.state == "cash":
+                await self._refresh_allowed()
+        await self.broadcast()
+
+    def today(self) -> dict:
+        start = time.mktime(time.localtime()[:3] + (0, 0, 0, 0, 0, -1))
+        sales = cash = card = cancelled = 0
+        count = 0
+        if self._tx_path.exists():
+            for line in self._tx_path.read_text(encoding="utf-8").splitlines():
+                tx = json.loads(line)
+                if tx["ts"] < start:
+                    continue
+                if tx["cancelled"]:
+                    cancelled += 1
+                    continue
+                count += 1
+                sales += tx["total"]
+                card += tx["card_paid"]
+                cash += sum(tx["cash_in"]) - sum(int(d) * n for d, n in tx["change_given"].items())
+        return {"count": count, "sales": sales, "cash": cash, "card": card, "cancelled": cancelled}
+
+    # ------------------------------------------------------------------
+    def snapshot(self) -> dict:
+        s = self.session
+        alerts = self.inventory.alerts()
+        if self.dispenser.fault:
+            alerts.insert(0, {"level": "error", "denom": None, "kind": "fault", "text": self.dispenser.fault})
+        return {
+            "lane": self.lane_id,
+            "session": {
+                "id": s.id, "state": s.state, "items": s.items, "total": s.total,
+                "cash_in": s.cash_in, "cash_total": s.cash_total, "card_paid": s.card_paid,
+                "vouchers_in": s.vouchers_in, "paid": s.paid, "remaining": s.remaining,
+                "change_due": s.change_due,
+                "change_given": [{"denom": d, "count": n} for d, n in sorted(s.change_given.items(), reverse=True)],
+                "voucher_out": s.voucher_out, "cancelled": s.cancelled,
+            },
+            "accepted_now": self.accepted_now() if s.state == "cash" else [],
+            "message": self.message,
+            "inventory": self.inventory.snapshot(),
+            "alerts": alerts,
+            "events": self.events[-40:][::-1],
+            "devices": {
+                "acceptor_enabled": self.acceptor.enabled,
+                "dispenser_fault": self.dispenser.fault,
+                "dispenser_jam_next": getattr(self.dispenser, "jam_next", False),
+                "card_mode": getattr(self.card, "mode", None),
+            },
+            "today": self.today(),
+        }
