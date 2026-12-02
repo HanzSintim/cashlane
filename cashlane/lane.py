@@ -72,11 +72,12 @@ class LaneError(Exception):
 
 class Lane:
     def __init__(self, data_dir: Path, acceptor: CashAcceptor, dispenser: CashDispenser,
-                 card: CardTerminal, lane_id: str = "Lane 1", profile: Profile | None = None):
+                 card: CardTerminal, lane_id: str = "Lane 1", profile: Profile | None = None,
+                 inventory: Inventory | None = None):
         self.lane_id = lane_id
         self.data_dir = data_dir
         data_dir.mkdir(parents=True, exist_ok=True)
-        self.inventory = Inventory(data_dir / "inventory.json", profile)
+        self.inventory = inventory or Inventory(data_dir / "inventory.json", profile)
         self.profile = self.inventory.profile
         self.acceptor, self.dispenser, self.card = acceptor, dispenser, card
         acceptor.on_credit = self._on_credit
@@ -472,7 +473,10 @@ class Lane:
         s = self.session
         alerts = self.inventory.alerts()
         if self.dispenser.fault:
-            alerts.insert(0, {"level": "error", "denom": None, "kind": "fault", "text": self.dispenser.fault})
+            alerts.insert(0, {"level": "error", "denom": None, "kind": "fault",
+                              "text": "Change payout: " + self.dispenser.fault})
+        if acc_fault := getattr(self.acceptor, "fault", None):
+            alerts.insert(0, {"level": "error", "denom": None, "kind": "fault", "text": acc_fault})
         return {
             "lane": self.lane_id,
             "session": {

@@ -7,6 +7,7 @@ Run:  .venv\\Scripts\\python -m cashlane.server   then open
 
 import asyncio
 import os
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
@@ -16,10 +17,17 @@ from pydantic import BaseModel
 
 from .devices import SimCardTerminal, SimCashAcceptor, SimDispenser
 from .lane import Lane, LaneError
+from .emulated import EmulatedMachine
+from .inventory import Inventory
 from .profiles import DEFAULT_PROFILE, PROFILES
 
 ROOT = Path(__file__).resolve().parent.parent
 STATIC = ROOT / "static"
+
+
+DATA = Path(os.environ.get("CASHLANE_DATA", ROOT / "data"))
+DEVICES = os.environ.get("CASHLANE_DEVICES", "simulated")  # or "emulated"
+machine: EmulatedMachine | None = None
 
 
 def build_lane(data_dir: Path) -> Lane:
@@ -27,11 +35,44 @@ def build_lane(data_dir: Path) -> Lane:
     return Lane(data_dir, SimCashAcceptor(), SimDispenser(), SimCardTerminal(), profile=profile)
 
 
-lane: Lane = build_lane(Path(os.environ.get("CASHLANE_DATA", ROOT / "data")))
+async def build_emulated_lane(data_dir: Path) -> Lane:
+    """The lane on real drivers talking to byte level device emulators."""
+    global machine
+    # No note payout in the emulated build (NV9 class validator).
+    profile = PROFILES[os.environ.get("CASHLANE_PROFILE", "nv9_8_hoppers")]
+    if any(d >= 500 for d in profile.recyclable):
+        raise SystemExit("emulated devices need a profile without note recycling")
+    inventory = Inventory(data_dir / "inventory.json", profile)
+    machine = EmulatedMachine(inventory)
+    await machine.start()
+    return Lane(data_dir, machine.acceptor, machine.dispenser, SimCardTerminal(),
+                profile=profile, inventory=inventory)
 
 
-app = FastAPI(title="CashLane")
-app.mount("/static", StaticFiles(directory=STATIC), name="static")
+lane: Lane | None = None if DEVICES == "emulated" else build_lane(DATA)
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    global lane
+    if DEVICES == "emulated":
+        lane = await build_emulated_lane(DATA)
+    yield
+    if machine:
+        await machine.stop()
+
+
+app = FastAPI(title="CashLane", lifespan=lifespan)
+class FreshStatic(StaticFiles):
+    """Kiosks stay open for days: always revalidate so updates show up."""
+
+    def file_response(self, *args, **kwargs):
+        resp = super().file_response(*args, **kwargs)
+        resp.headers["Cache-Control"] = "no-cache"
+        return resp
+
+
+app.mount("/static", FreshStatic(directory=STATIC), name="static")
 
 
 class Code(BaseModel):
@@ -65,14 +106,17 @@ async def run(coro):
     return lane.snapshot()
 
 
+NO_CACHE = {"Cache-Control": "no-cache"}
+
+
 @app.get("/")
 async def kiosk():
-    return FileResponse(STATIC / "kiosk.html")
+    return FileResponse(STATIC / "kiosk.html", headers=NO_CACHE)
 
 
 @app.get("/operator")
 async def operator():
-    return FileResponse(STATIC / "operator.html")
+    return FileResponse(STATIC / "operator.html", headers=NO_CACHE)
 
 
 @app.get("/api/state")
@@ -138,13 +182,21 @@ async def new():
 # simulated hardware ----------------------------------------------------
 @app.post("/api/sim/insert")
 async def sim_insert(body: Piece):
-    asyncio.create_task(lane.acceptor.insert(body.denom, body.fake))
+    if machine:
+        if not machine.insert(body.denom, body.fake):
+            await lane._on_reject(body.denom, "The note slot is shut or busy. Wait a moment.")
+    else:
+        asyncio.create_task(lane.acceptor.insert(body.denom, body.fake))
     return {"ok": True}
 
 
 @app.post("/api/sim/jam")
 async def sim_jam(body: Flag):
-    lane.dispenser.jam_next = body.on
+    if machine:
+        if body.on:
+            machine.jam_next_payout()
+    else:
+        lane.dispenser.jam_next = body.on
     await lane.broadcast()
     return lane.snapshot()
 
@@ -159,12 +211,18 @@ async def sim_card(body: Flag):
 # staff -----------------------------------------------------------------
 @app.post("/api/op/refill")
 async def op_refill(body: Refill):
-    return await run(lane.refill(body.denom, body.count))
+    snap = await run(lane.refill(body.denom, body.count))
+    if machine:
+        machine.sync_hoppers(lane.inventory)
+    return snap
 
 
 @app.post("/api/op/float")
 async def op_float():
-    return await run(lane.load_float())
+    snap = await run(lane.load_float())
+    if machine:
+        machine.sync_hoppers(lane.inventory)
+    return snap
 
 
 @app.post("/api/op/empty-cashbox")

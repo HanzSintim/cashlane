@@ -38,7 +38,7 @@ function render(S) {
   }));
 
   $("alerts").innerHTML = S.alerts.length
-    ? S.alerts.map((a) => `<li class="${a.level}">${esc(a.kind === "fault" ? "Dispenser: " + a.text : ALERT_TEXT[a.kind](a.denom))}</li>`).join("")
+    ? S.alerts.map((a) => `<li class="${a.level}">${esc(a.kind === "fault" ? a.text : ALERT_TEXT[a.kind](a.denom))}</li>`).join("")
     : `<li style="background:#e5f3ec;color:#1f5e45">All good.</li>`;
 
   $("cashbox").innerHTML = inv.cashbox.length
