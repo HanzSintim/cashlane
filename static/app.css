@@ -64,6 +64,13 @@ header.bar button { background: #353b42; border-color: #444b53; color: #f1f3f5; 
   .basket { flex: none; }
   .lines { max-height: 40vh; }
 }
+@media (max-width: 700px) {
+  .kiosk, .kiosk.with-sim { grid-template-columns: 1fr; height: auto; }
+  #screen { overflow: visible; padding: 12px; }
+  .side { min-width: 0; }
+  .figures { gap: 14px; }
+  .due { font-size: 2.6rem; }
+}
 .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px; }
 
 .basket { flex: 1.4; display: flex; flex-direction: column; min-width: 0; }
