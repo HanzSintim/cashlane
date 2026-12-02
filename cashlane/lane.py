@@ -24,6 +24,7 @@ from .change import make_change
 from .devices import CardTerminal, CashAcceptor, CashDispenser
 from .inventory import Inventory
 from .money import fmt, label, value
+from .printer import EscPosPrinter, sale_receipt
 from .profiles import Profile
 
 VOUCHER_PREFIX = "CL-"
@@ -73,7 +74,9 @@ class LaneError(Exception):
 class Lane:
     def __init__(self, data_dir: Path, acceptor: CashAcceptor, dispenser: CashDispenser,
                  card: CardTerminal, lane_id: str = "Lane 1", profile: Profile | None = None,
-                 inventory: Inventory | None = None):
+                 inventory: Inventory | None = None, printer: EscPosPrinter | None = None):
+        self.printer = printer
+        self.printer_fault: str | None = None
         self.lane_id = lane_id
         self.data_dir = data_dir
         data_dir.mkdir(parents=True, exist_ok=True)
@@ -338,6 +341,20 @@ class Lane:
         s.state = "done"
         self._record()
         self._log(f"Sale {s.id} done: {fmt(s.total)}", "ok")
+        await self._print_receipt()
+
+    async def _print_receipt(self) -> None:
+        if not self.printer:
+            return
+        paper = await self.printer.paper_ok()
+        if paper is False or paper is None:
+            self.printer_fault = "Receipt printer out of paper" if paper is False else "Receipt printer not answering"
+            self._log(self.printer_fault, "error")
+            if self.session.voucher_out:
+                self._say(f"Printer problem: please note your voucher code {self.session.voucher_out['code']}.", "warn")
+            return
+        self.printer_fault = None
+        await self.printer.print(sale_receipt(self.session, self.lane_id))
 
     async def _pay_out(self, amount: int) -> int:
         """Dispense `amount` from the recyclers. Returns what could not be paid."""
@@ -386,6 +403,7 @@ class Lane:
                 s.state = "done"
                 self._record()
                 self._log(f"Sale {s.id} cancelled, {fmt(refund)} refunded", "warn")
+                await self._print_receipt()
             else:
                 raise LaneError(f"Cannot cancel while {s.state}")
         await self.broadcast()
@@ -475,6 +493,8 @@ class Lane:
         if self.dispenser.fault:
             alerts.insert(0, {"level": "error", "denom": None, "kind": "fault",
                               "text": "Change payout: " + self.dispenser.fault})
+        if self.printer_fault:
+            alerts.insert(0, {"level": "error", "denom": None, "kind": "fault", "text": self.printer_fault})
         if acc_fault := getattr(self.acceptor, "fault", None):
             alerts.insert(0, {"level": "error", "denom": None, "kind": "fault", "text": acc_fault})
         return {

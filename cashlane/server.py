@@ -18,6 +18,8 @@ from pydantic import BaseModel
 from .devices import SimCardTerminal, SimCashAcceptor, SimDispenser
 from .lane import Lane, LaneError
 from .emulated import EmulatedMachine
+from .emulators.escpos import PrinterEmu
+from .printer import EscPosPrinter
 from .inventory import Inventory
 from .profiles import DEFAULT_PROFILE, PROFILES
 
@@ -52,12 +54,18 @@ async def build_emulated_lane(data_dir: Path) -> Lane:
 lane: Lane | None = None if DEVICES == "emulated" else build_lane(DATA)
 
 
+printer_emu = PrinterEmu()
+
+
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     global lane
     if DEVICES == "emulated":
         lane = await build_emulated_lane(DATA)
+    printer_emu.start()
+    lane.printer = EscPosPrinter(printer_emu.host_end)
     yield
+    await printer_emu.stop()
     if machine:
         await machine.stop()
 
@@ -199,6 +207,18 @@ async def sim_jam(body: Flag):
         lane.dispenser.jam_next = body.on
     await lane.broadcast()
     return lane.snapshot()
+
+
+@app.get("/api/sim/receipt")
+async def sim_receipt():
+    return {"text": printer_emu.receipts[-1] if printer_emu.receipts else "",
+            "count": len(printer_emu.receipts), "paper": printer_emu.paper}
+
+
+@app.post("/api/sim/paper")
+async def sim_paper(body: Flag):
+    printer_emu.paper = body.on
+    return {"paper": printer_emu.paper}
 
 
 @app.post("/api/sim/card")

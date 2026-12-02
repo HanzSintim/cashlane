@@ -131,6 +131,8 @@ header.bar button { background: #353b42; border-color: #444b53; color: #f1f3f5; 
 #sim .row button { background: #3a4148; border-color: #4b535c; color: #e7eaee; padding: 8px 12px; }
 #sim .row button.on { background: #8a3b3d; border-color: #a14648; }
 #sim p { font-size: .85rem; color: #aeb6bf; margin: 4px 0 0; }
+.paper-roll { background: #fbfbf8; color: #222; font: 11px/1.35 ui-monospace, Consolas, monospace; padding: 10px; border-radius: 4px; white-space: pre; overflow-x: auto; margin: 10px 0 0; max-height: 420px; }
+.paper-roll:empty { display: none; }
 
 /* ---------- operator ---------- */
 .op { padding: 22px; display: grid; grid-template-columns: 1.6fr 1fr; gap: 22px; }

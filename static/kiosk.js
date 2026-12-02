@@ -209,13 +209,34 @@ function buildSim() {
   $("simFake").onclick = () => act("/api/sim/insert", { denom: 2000, fake: true });
   $("simJam").onclick = () => act("/api/sim/jam", { on: !S.devices.dispenser_jam_next });
   $("simCard").onclick = () => act("/api/sim/card", { on: S.devices.card_mode !== "approve" });
+  $("simPaper").onclick = async () => {
+    const r = await api("/api/sim/paper", { on: $("simPaper").dataset.paper !== "1" });
+    showPaper(r.paper);
+  };
+  api("/api/sim/receipt").then((r) => showPaper(r.paper));
   const scan = catalog.filter((p) => p.barcode).slice(0, 8);
   $("simScan").innerHTML = scan.map((p) => `<button class="" style="background:#3a4148;color:#e7eaee;border:1px solid #4b535c;padding:6px 10px;font-size:.82rem" data-b="${p.barcode}">${esc(p.name)}</button>`).join("");
   $("simScan").querySelectorAll("button").forEach((b) => (b.onclick = () => act("/api/scan", { code: b.dataset.b })));
   $("simToggle").onclick = () => $("kiosk").classList.toggle("with-sim");
 }
 
+function showPaper(on) {
+  $("simPaper").dataset.paper = on ? "1" : "0";
+  $("simPaper").textContent = on ? "Paper: loaded" : "Paper: out";
+  $("simPaper").classList.toggle("on", !on);
+}
+
+let receiptsSeen = -1;
+async function refreshReceipt() {
+  const r = await api("/api/sim/receipt");
+  if (r.count !== receiptsSeen) {
+    receiptsSeen = r.count;
+    $("simReceipt").textContent = r.text;
+  }
+}
+
 function renderSim() {
+  if (S.session.state === "done") setTimeout(refreshReceipt, 300);
   const d = S.devices;
   $("simJam").classList.toggle("on", d.dispenser_jam_next);
   $("simJam").textContent = d.dispenser_jam_next ? "Next payout will jam" : "Jam the next payout";
