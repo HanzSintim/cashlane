@@ -22,6 +22,7 @@ from .emulators.escpos import PrinterEmu
 from .printer import EscPosPrinter
 from .inventory import Inventory
 from .profiles import DEFAULT_PROFILE, PROFILES
+from .i18n import fr
 from .staff import StaffAuth
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -113,7 +114,7 @@ async def run(coro):
     try:
         await coro
     except LaneError as e:
-        raise HTTPException(409, str(e))
+        raise HTTPException(409, {"en": str(e), "fr": fr(str(e))})
     return lane.snapshot()
 
 
@@ -165,7 +166,7 @@ async def pay_card():
         except LaneError:
             pass
     if lane.session.state not in ("scanning", "cash") or lane.session.remaining == 0:
-        raise HTTPException(409, "Nothing to pay by card")
+        raise HTTPException(409, {"en": "Nothing to pay by card", "fr": fr("Nothing to pay by card")})
     asyncio.create_task(go())
     return lane.snapshot()
 

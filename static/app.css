@@ -133,6 +133,7 @@ header.bar button { background: #353b42; border-color: #444b53; color: #f1f3f5; 
 #sim .row { display: flex; gap: 8px; flex-wrap: wrap; }
 #sim .row button { background: #3a4148; border-color: #4b535c; color: #e7eaee; padding: 8px 12px; }
 #sim .row button.on { background: #f1f3f5; border-color: #f1f3f5; color: #1d2125; font-weight: 600; }
+#sim .sim-chip { background: #3a4148; color: #e7eaee; border: 1px solid #4b535c; padding: 6px 10px; font-size: .82rem; }
 #sim p { font-size: .85rem; color: #aeb6bf; margin: 4px 0 0; }
 .paper-roll { background: #ffffff; color: #222; font: 11px/1.35 ui-monospace, Consolas, monospace; padding: 10px; border-radius: 4px; white-space: pre; overflow-x: auto; margin: 10px 0 0; max-height: 420px; }
 .paper-roll:empty { display: none; }

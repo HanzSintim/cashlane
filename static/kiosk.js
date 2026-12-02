@@ -1,4 +1,10 @@
-import { api, connect, esc, fmt, label, piece } from "./common.js";
+import { api, connect, esc, fmt as fmtEn, label, piece } from "./common.js";
+import { DEFAULT_LANG, getLang, pick, setLang, t } from "./i18n.js";
+
+// French writes amounts as "7,99 €"; English as "€7.99".
+const fmt = (c) => getLang() === "fr"
+  ? (c < 0 ? "-" : "") + Math.floor(Math.abs(c) / 100) + "," + String(Math.abs(c) % 100).padStart(2, "0") + " €"
+  : fmtEn(c);
 
 const $ = (id) => document.getElementById(id);
 const screen = $("screen");
@@ -8,36 +14,37 @@ let catalog = [];
 let lastMsg = 0;
 let doneTimer = null;
 
-const act = (path, body) => api(path, body ?? {}).catch((e) => toast(e.message, "error"));
+const act = (path, body) => api(path, body ?? {}).catch((e) => toast(pick(e.message, e.fr), "error"));
+const itemName = (i) => pick(i.name, i.name_fr);
 
 function toast(text, level = "info") {
-  const t = $("toast");
-  t.textContent = text;
-  t.className = "show " + level;
-  clearTimeout(t._h);
-  t._h = setTimeout(() => (t.className = ""), 3500);
+  const el = $("toast");
+  el.textContent = text;
+  el.className = "show " + level;
+  clearTimeout(el._h);
+  el._h = setTimeout(() => (el.className = ""), 3500);
 }
 
 // ---------------------------------------------------------------- scanning
 function buildScanning() {
   const groups = {};
-  for (const p of catalog.filter((p) => p.lookup)) (groups[p.lookup] ||= []).push(p);
+  for (const p of catalog.filter((p) => p.lookup)) (groups[pick(p.lookup, p.lookup_fr)] ||= []).push(p);
   screen.innerHTML = `
     <section class="card basket">
-      <h2>Your basket</h2>
+      <h2>${t("basket")}</h2>
       <div class="lines" id="lines"></div>
-      <div class="total-row"><span>Total</span><span class="amount num" id="total"></span></div>
+      <div class="total-row"><span>${t("total")}</span><span class="amount num" id="total"></span></div>
     </section>
     <section class="side">
       <div class="card scan">
-        <h2>Scan an item</h2>
-        <input id="code" placeholder="Scan a barcode or a voucher code" autocomplete="off">
+        <h2>${t("scanTitle")}</h2>
+        <input id="code" placeholder="${t("scanPlaceholder")}" autocomplete="off">
       </div>
       <div class="card">
-        <h2>Items without a barcode</h2>
+        <h2>${t("noBarcode")}</h2>
         <div class="lookup">
           ${Object.entries(groups).map(([g, ps]) => `<h3>${esc(g)}</h3>` + ps.map((p) =>
-            `<button data-code="${esc(p.code)}">${esc(p.name)}<small>${fmt(p.price)}</small></button>`).join("")).join("")}
+            `<button data-code="${esc(p.code)}">${esc(itemName(p))}<small>${fmt(p.price)}</small></button>`).join("")).join("")}
         </div>
       </div>
       <div class="pay" id="pay"></div>
@@ -58,7 +65,7 @@ function updateScanning() {
   $("lines").innerHTML = s.items.length || s.vouchers_in.length
     ? s.items.map((i) => `
         <div class="line">
-          <div>${esc(i.name)}<div class="muted num">${fmt(i.price)} each</div></div>
+          <div>${esc(itemName(i))}<div class="muted num">${fmt(i.price)} ${t("each")}</div></div>
           <div class="qty">
             <button data-q="${esc(i.code)}" data-d="-1">−</button>
             <span class="num">${i.qty}</span>
@@ -67,8 +74,8 @@ function updateScanning() {
           <div class="price num">${fmt(i.price * i.qty)}</div>
         </div>`).join("") +
       s.vouchers_in.map((v) => `
-        <div class="line voucher"><div>Voucher ${esc(v.code)}</div><div></div><div class="price num">${fmt(-v.amount)}</div></div>`).join("")
-    : `<div class="empty">Scan your first item to start.</div>`;
+        <div class="line voucher"><div>${t("voucher")} ${esc(v.code)}</div><div></div><div class="price num">${fmt(-v.amount)}</div></div>`).join("")
+    : `<div class="empty">${t("emptyBasket")}</div>`;
   $("lines").querySelectorAll("button[data-q]").forEach((b) => (b.onclick = () => {
     const item = s.items.find((i) => i.code === b.dataset.q);
     act("/api/qty", { code: item.code, qty: item.qty + Number(b.dataset.d) });
@@ -77,10 +84,10 @@ function updateScanning() {
 
   const empty = !s.items.length;
   $("pay").innerHTML = !empty && s.remaining === 0
-    ? `<button class="primary big wide" id="finish">Finish (paid by voucher)</button>`
-    : `<button class="primary big" id="cash" ${empty ? "disabled" : ""}>Pay with cash</button>
-       <button class="primary big" id="card" ${empty ? "disabled" : ""}>Pay with card</button>
-       <button class="danger wide" id="clear" ${empty && !s.vouchers_in.length ? "disabled" : ""}>Clear basket</button>`;
+    ? `<button class="primary big wide" id="finish">${t("finishVoucher")}</button>`
+    : `<button class="primary big" id="cash" ${empty ? "disabled" : ""}>${t("payCash")}</button>
+       <button class="primary big" id="card" ${empty ? "disabled" : ""}>${t("payCard")}</button>
+       <button class="danger wide" id="clear" ${empty && !s.vouchers_in.length ? "disabled" : ""}>${t("clearBasket")}</button>`;
   $("cash") && ($("cash").onclick = () => act("/api/pay/cash"));
   $("card") && ($("card").onclick = () => act("/api/pay/card"));
   $("clear") && ($("clear").onclick = () => act("/api/cancel"));
@@ -91,14 +98,14 @@ function updateScanning() {
 function buildCash() {
   screen.innerHTML = `
     <section class="card paybox">
-      <div class="muted">Left to pay</div>
+      <div class="muted">${t("leftToPay")}</div>
       <div class="due num" id="due"></div>
       <div class="figures">
-        <div><span class="muted">Total</span><b class="num" id="ftotal"></b></div>
-        <div><span class="muted">Cash in</span><b class="num" id="fcash"></b></div>
+        <div><span class="muted">${t("total")}</span><b class="num" id="ftotal"></b></div>
+        <div><span class="muted">${t("cashIn")}</span><b class="num" id="fcash"></b></div>
       </div>
       <div>
-        <div class="muted" style="margin-bottom:10px">The machine can take right now</div>
+        <div class="muted" style="margin-bottom:10px">${t("canTake")}</div>
         <div class="accepts" id="accepts"></div>
       </div>
       <p class="muted hint" id="hint"></p>
@@ -114,18 +121,16 @@ function updateCash() {
   $("fcash").textContent = fmt(s.cash_total);
   $("accepts").innerHTML = S.accepted_now.map((a) => piece(a.denom, a.ok ? "" : "off")).join("");
   const refused = S.accepted_now.filter((a) => !a.ok).map((a) => label(a.denom));
-  const list = refused.length > 6 ? "" : " Not taken now: " + refused.join(", ") + ".";
+  const list = refused.length > 6 ? "" : " " + t("notTaken") + refused.join(", ") + ".";
   $("hint").textContent = !refused.length
-    ? "Insert notes or coins. Change comes out automatically."
-    : S.devices.dispenser_fault
-      ? "Change is out of order, so the machine only takes money up to what is left to pay." + list
-      : "Greyed out pieces would need more change than the machine holds, so it will hand them back." + list;
+    ? t("hintOk")
+    : (S.devices.dispenser_fault ? t("hintFault") : t("hintLow")) + list;
   $("inserted").innerHTML = s.cash_in.map((d) => piece(d)).join("");
   $("cashActions").innerHTML = `
-    <button class="big" id="restCard">${s.cash_in.length ? "Pay the rest by card" : "Pay by card instead"}</button>
+    <button class="big" id="restCard">${s.cash_in.length ? t("restCard") : t("cardInstead")}</button>
     ${s.cash_in.length
-      ? `<button class="big danger" id="refund">Cancel and refund ${fmt(s.cash_total)}</button>`
-      : `<button class="big" id="back">Back to basket</button>`}`;
+      ? `<button class="big danger" id="refund">${t("cancelRefund")}${fmt(s.cash_total)}</button>`
+      : `<button class="big" id="back">${t("backBasket")}</button>`}`;
   $("restCard").onclick = () => act("/api/pay/card");
   $("refund") && ($("refund").onclick = () => act("/api/cancel"));
   $("back") && ($("back").onclick = () => act("/api/back"));
@@ -144,29 +149,29 @@ function buildWaiting(title, sub) {
 function buildDone() {
   const s = S.session;
   const given = s.change_given.reduce((a, c) => a + c.denom * c.count, 0);
-  const lines = s.items.map((i) => `<div><span>${i.qty} x ${esc(i.name)}</span><span>${fmt(i.price * i.qty)}</span></div>`).join("");
+  const lines = s.items.map((i) => `<div><span>${i.qty} x ${esc(itemName(i))}</span><span>${fmt(i.price * i.qty)}</span></div>`).join("");
   const pays = [
-    ...s.vouchers_in.map((v) => `<div><span>Voucher ${esc(v.code)}</span><span>${fmt(v.amount)}</span></div>`),
-    s.cash_total ? `<div><span>Cash</span><span>${fmt(s.cash_total)}</span></div>` : "",
-    s.card_paid ? `<div><span>Card</span><span>${fmt(s.card_paid)}</span></div>` : "",
-    s.change_due ? `<div><span>${s.cancelled ? "Refund" : "Change"}</span><span>${fmt(given)}</span></div>` : "",
-    s.voucher_out ? `<div><span>Voucher ${esc(s.voucher_out.code)}</span><span>${fmt(s.voucher_out.amount)}</span></div>` : "",
+    ...s.vouchers_in.map((v) => `<div><span>${t("voucher")} ${esc(v.code)}</span><span>${fmt(v.amount)}</span></div>`),
+    s.cash_total ? `<div><span>${t("cash")}</span><span>${fmt(s.cash_total)}</span></div>` : "",
+    s.card_paid ? `<div><span>${t("card")}</span><span>${fmt(s.card_paid)}</span></div>` : "",
+    s.change_due ? `<div><span>${s.cancelled ? t("refund") : t("change")}</span><span>${fmt(given)}</span></div>` : "",
+    s.voucher_out ? `<div><span>${t("voucher")} ${esc(s.voucher_out.code)}</span><span>${fmt(s.voucher_out.amount)}</span></div>` : "",
   ].join("");
   screen.innerHTML = `
     <section class="card paybox">
-      <div class="due" style="font-size:2.4rem">${s.cancelled ? "Payment cancelled" : "Thank you!"}</div>
+      <div class="due" style="font-size:2.4rem">${s.cancelled ? t("cancelled") : t("thanks")}</div>
       ${s.change_given.length ? `
-        <div><div class="muted" style="margin-bottom:8px">Take your ${s.cancelled ? "money" : "change"}: <b>${fmt(given)}</b></div>
+        <div><div class="muted" style="margin-bottom:8px">${s.cancelled ? t("takeMoney") : t("takeChange")}<b>${fmt(given)}</b></div>
         <div class="inserted">${s.change_given.flatMap((c) => Array(c.count).fill(piece(c.denom))).join("")}</div></div>` : ""}
       ${s.voucher_out ? `
         <div class="voucher-box">
-          <div class="muted">The machine could not pay ${fmt(s.voucher_out.amount)} in cash. This voucher is on your receipt.</div>
+          <div class="muted">${t("voucherWhy", fmt(s.voucher_out.amount))}</div>
           <div class="code">${esc(s.voucher_out.code)}</div>
-          <div class="muted">Scan it at any lane, or show it at the service desk.</div>
+          <div class="muted">${t("voucherUse")}</div>
         </div>` : ""}
-      ${s.cancelled ? "" : `<div class="receipt">${lines}<hr><div><b>Total</b><b>${fmt(s.total)}</b></div><hr>${pays}</div>`}
-      <button class="primary big" id="again">Start a new shop</button>
-      <p class="muted">This screen resets in a few seconds.</p>
+      ${s.cancelled ? "" : `<div class="receipt">${lines}<hr><div><b>${t("total")}</b><b>${fmt(s.total)}</b></div><hr>${pays}</div>`}
+      <button class="primary big" id="again">${t("newShop")}</button>
+      <p class="muted">${t("resets")}</p>
     </section>`;
   $("again").onclick = () => act("/api/new");
   clearTimeout(doneTimer);
@@ -174,16 +179,16 @@ function buildDone() {
 }
 
 // ---------------------------------------------------------------- dispatch
-function render() {
+function render(force = false) {
   const s = S.session;
-  const key = s.state + ":" + s.id;
-  if (key !== built) {
+  const key = s.state + ":" + s.id + ":" + getLang();
+  if (key !== built || force) {
     clearTimeout(doneTimer);
     built = key;
     if (s.state === "scanning") buildScanning();
     else if (s.state === "cash") buildCash();
-    else if (s.state === "card") buildWaiting("Follow the card reader", `Paying ${fmt(s.remaining)} by card.`);
-    else if (s.state === "dispensing") buildWaiting(s.cancelled ? "Returning your money" : "Paying your change", `${fmt(s.change_due)} is coming out below.`);
+    else if (s.state === "card") buildWaiting(t("cardTitle"), t("cardSub", fmt(s.remaining)));
+    else if (s.state === "dispensing") buildWaiting(s.cancelled ? t("returning") : t("paying"), t("comingOut", fmt(s.change_due)));
     else if (s.state === "done") buildDone();
   }
   if (s.state === "scanning") updateScanning();
@@ -191,10 +196,22 @@ function render() {
 
   if (S.message && S.message.id !== lastMsg) {
     lastMsg = S.message.id;
-    toast(S.message.text, S.message.level);
+    toast(pick(S.message.text, S.message.text_fr), S.message.level);
   }
   renderSim();
 }
+
+// ---------------------------------------------------------------- language
+let sessionId = null;
+function showLangButton() {
+  $("langToggle").textContent = t("switchTo");
+  document.documentElement.lang = getLang();
+}
+$("langToggle").onclick = () => {
+  setLang(getLang() === "fr" ? "en" : "fr");
+  showLangButton();
+  if (S) render(true);
+};
 
 // ---------------------------------------------------------------- simulator
 function buildSim() {
@@ -215,7 +232,7 @@ function buildSim() {
   };
   api("/api/sim/receipt").then((r) => showPaper(r.paper));
   const scan = catalog.filter((p) => p.barcode).slice(0, 8);
-  $("simScan").innerHTML = scan.map((p) => `<button class="" style="background:#3a4148;color:#e7eaee;border:1px solid #4b535c;padding:6px 10px;font-size:.82rem" data-b="${p.barcode}">${esc(p.name)}</button>`).join("");
+  $("simScan").innerHTML = scan.map((p) => `<button class="sim-chip" data-b="${p.barcode}">${esc(p.name)}</button>`).join("");
   $("simScan").querySelectorAll("button").forEach((b) => (b.onclick = () => act("/api/scan", { code: b.dataset.b })));
   $("simToggle").onclick = () => $("kiosk").classList.toggle("with-sim");
 }
@@ -248,7 +265,14 @@ function renderSim() {
 // ---------------------------------------------------------------- start
 catalog = await api("/api/catalog");
 buildSim();
+showLangButton();
 connect((state) => {
+  // Every new customer starts in the default language.
+  if (sessionId && state.session.id !== sessionId) {
+    setLang(DEFAULT_LANG);
+    showLangButton();
+  }
+  sessionId = state.session.id;
   S = state;
   $("lane").textContent = state.lane;
   render();

@@ -18,7 +18,9 @@ export async function api(path, body) {
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    const err = new Error(data.detail || res.statusText);
+    const d = data.detail;
+    const err = new Error((d && d.en) || d || res.statusText);
+    err.fr = d && d.fr;
     err.status = res.status;
     throw err;
   }

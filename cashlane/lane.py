@@ -24,6 +24,7 @@ from pathlib import Path
 from .audit import seal, verify
 from .change import make_change
 from .devices import CardTerminal, CashAcceptor, CashDispenser
+from .i18n import fr
 from .inventory import Inventory
 from .money import fmt, label, value
 from .printer import EscPosPrinter, sale_receipt
@@ -121,7 +122,7 @@ class Lane:
 
     def _say(self, text: str, level: str = "info") -> None:
         self._msg_seq += 1
-        self.message = {"id": self._msg_seq, "text": text, "level": level}
+        self.message = {"id": self._msg_seq, "text": text, "text_fr": fr(text), "level": level}
 
     def _require(self, *states: str) -> None:
         if self.session.state not in states:
@@ -198,6 +199,7 @@ class Lane:
                             break
                     else:
                         self.session.items.append({"code": code, "name": product["name"],
+                                                   "name_fr": product.get("name_fr", product["name"]),
                                                    "price": product["price"], "qty": 1})
                     self.message = None
         await self.broadcast()
