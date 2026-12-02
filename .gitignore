@@ -7,3 +7,4 @@ __pycache__/
 data/inventory.json
 data/vouchers.json
 data/transactions.jsonl
+data/staff.json

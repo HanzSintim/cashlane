@@ -8,13 +8,20 @@ export function esc(s) {
 }
 
 export async function api(path, body) {
+  const headers = { "Content-Type": "application/json" };
+  const token = sessionStorage.getItem("staffToken");
+  if (token) headers["X-Staff-Token"] = token;
   const res = await fetch(path, {
     method: body === undefined ? "GET" : "POST",
-    headers: { "Content-Type": "application/json" },
+    headers,
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.detail || res.statusText);
+  if (!res.ok) {
+    const err = new Error(data.detail || res.statusText);
+    err.status = res.status;
+    throw err;
+  }
   return data;
 }
 

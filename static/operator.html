@@ -13,7 +13,16 @@
     <div class="grow"></div>
     <span class="muted" id="laneState"></span>
     <span class="dot" id="link" title="Connection"></span>
+    <button id="signout">Sign out</button>
   </header>
+  <div id="signin" class="signin" hidden>
+    <form class="card" id="signinForm">
+      <h2>Staff sign in</h2>
+      <input id="pin" type="password" inputmode="numeric" autocomplete="off" placeholder="PIN" maxlength="8">
+      <button class="primary" type="submit">Sign in</button>
+      <p class="muted" id="signinMsg"></p>
+    </form>
+  </div>
   <div class="op">
     <div class="stats">
       <div class="card stat"><span>Sales today</span><b class="num" id="sSales"></b></div>

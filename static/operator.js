@@ -1,7 +1,31 @@
 import { api, connect, esc, fmt, label, piece } from "./common.js";
 
 const $ = (id) => document.getElementById(id);
-const act = (path, body) => api(path, body ?? {}).catch((e) => alert(e.message));
+const act = (path, body) => api(path, body ?? {}).catch((e) => (e.status === 401 ? askPin() : alert(e.message)));
+
+function askPin(msg = "") {
+  sessionStorage.removeItem("staffToken");
+  $("signin").hidden = false;
+  $("signinMsg").textContent = msg;
+  $("pin").value = "";
+  $("pin").focus();
+}
+
+$("signinForm").onsubmit = async (e) => {
+  e.preventDefault();
+  try {
+    const { token } = await api("/api/staff/login", { pin: $("pin").value });
+    sessionStorage.setItem("staffToken", token);
+    $("signin").hidden = true;
+  } catch (err) {
+    askPin(err.message);
+  }
+};
+$("signout").onclick = async () => {
+  await api("/api/staff/logout", {}).catch(() => 0);
+  askPin();
+};
+api("/api/op/check").catch(() => askPin());
 
 const STATE_NAMES = { scanning: "Customer scanning", cash: "Customer paying cash", card: "Card payment", dispensing: "Paying out", done: "Sale finished" };
 const ALERT_TEXT = {

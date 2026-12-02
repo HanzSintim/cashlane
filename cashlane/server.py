@@ -10,7 +10,7 @@ import os
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
+from fastapi import APIRouter, Depends, FastAPI, Header, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
@@ -22,6 +22,7 @@ from .emulators.escpos import PrinterEmu
 from .printer import EscPosPrinter
 from .inventory import Inventory
 from .profiles import DEFAULT_PROFILE, PROFILES
+from .staff import StaffAuth
 
 ROOT = Path(__file__).resolve().parent.parent
 STATIC = ROOT / "static"
@@ -229,7 +230,45 @@ async def sim_card(body: Flag):
 
 
 # staff -----------------------------------------------------------------
-@app.post("/api/op/refill")
+staff = StaffAuth(DATA / "staff.json")
+
+
+def require_staff(x_staff_token: str | None = Header(default=None)) -> None:
+    if not staff.check(x_staff_token):
+        raise HTTPException(401, "Staff sign in needed")
+
+
+class Pin(BaseModel):
+    pin: str
+
+
+@app.post("/api/staff/login")
+async def staff_login(body: Pin):
+    token = staff.login(body.pin)
+    if not token:
+        wait = staff.locked_seconds
+        raise HTTPException(429 if wait else 401,
+                            f"Too many tries. Wait {wait} s." if wait else "Wrong PIN")
+    lane._log("Staff signed in")
+    return {"token": token}
+
+
+@app.post("/api/staff/logout")
+async def staff_logout(x_staff_token: str | None = Header(default=None)):
+    if x_staff_token:
+        staff.logout(x_staff_token)
+    return {"ok": True}
+
+
+op = APIRouter(prefix="/api/op", dependencies=[Depends(require_staff)])
+
+
+@op.get("/check")
+async def op_check():
+    return {"ok": True}
+
+
+@op.post("/refill")
 async def op_refill(body: Refill):
     snap = await run(lane.refill(body.denom, body.count))
     if machine:
@@ -237,7 +276,7 @@ async def op_refill(body: Refill):
     return snap
 
 
-@app.post("/api/op/float")
+@op.post("/float")
 async def op_float():
     snap = await run(lane.load_float())
     if machine:
@@ -245,14 +284,17 @@ async def op_float():
     return snap
 
 
-@app.post("/api/op/empty-cashbox")
+@op.post("/empty-cashbox")
 async def op_empty():
     return await run(lane.empty_cashbox())
 
 
-@app.post("/api/op/clear-fault")
+@op.post("/clear-fault")
 async def op_clear():
     return await run(lane.clear_fault())
+
+
+app.include_router(op)
 
 
 @app.websocket("/ws")
