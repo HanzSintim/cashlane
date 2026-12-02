@@ -18,7 +18,8 @@ All return the new snapshot unless noted.
 
 | Method | Path | Body | Does |
 | --- | --- | --- | --- |
-| GET | `/api/state` | | Current snapshot. |
+| GET | `/api/state` | | Current customer view (see below). |
+| POST | `/api/lang` | `{"lang": "en"}` | The customer's language (`fr` or `en`), used for the receipt. |
 | GET | `/api/catalog` | | The product list. |
 | POST | `/api/scan` | `{"code": "2000000000015"}` | Adds an item, or applies a voucher code starting `CL-`. |
 | POST | `/api/qty` | `{"code": "...", "qty": 2}` | Sets a quantity (0 removes). |
@@ -48,25 +49,31 @@ Only for the simulator panel.
 | POST | `/api/staff/login` | `{"pin": "......"}` | Returns `{"token": "..."}`; 401 wrong PIN, 429 locked. |
 | POST | `/api/staff/logout` | | Ends the token in `X-Staff-Token`. |
 | GET | `/api/op/check` | | 200 if the token is valid. |
+| GET | `/api/op/state` | | The full snapshot, with stock, takings, alerts and activity. |
 | POST | `/api/op/refill` | `{"denom": 200, "count": 50}` | Records coins added to a hopper (up to its capacity). |
 | POST | `/api/op/float` | | Tops every recycler up to the standard float. |
 | POST | `/api/op/empty-cashbox` | | Records the cashbox emptied. |
 | POST | `/api/op/clear-fault` | | Clears the payout fault and recovery alerts. |
 
-## WebSocket `/ws`
+## Live feeds (WebSocket)
 
-On connect it sends the snapshot, then a new one after every change.
+| Path | For | Sends |
+| --- | --- | --- |
+| `/ws` | Customer screen | The **customer view** on connect and after every change: only `lane`, `session`, `accepted_now`, `message`, `devices`. No stock, takings, alerts or activity. |
+| `/ws/staff` | Staff screen | The **full snapshot**, but only after the first message from the browser is `{"token": "..."}` with a valid staff token. A bad or missing token gets `{"error": "unauthorised"}` and the connection closes with code 4401. The token is sent as a message, not in the URL, so it never appears in logs or history. |
+
+Customer answers from the HTTP endpoints are the customer view too.
 
 ## The snapshot
 
 | Field | Content |
 | --- | --- |
 | `lane` | Lane name. |
-| `session` | `id`, `state`, `items` (code, name, name_fr, price, qty), `total`, `cash_in` (pieces), `cash_total`, `card_paid`, `vouchers_in`, `paid`, `remaining`, `change_due`, `change_given` (denom, count), `voucher_out`, `cancelled`, `rounding_gift`. |
+| `session` | `id`, `state`, `lang`, `items` (code, name, name_fr, price, qty), `total`, `cash_in` (pieces), `cash_total`, `card_paid`, `vouchers_in`, `paid`, `remaining`, `change_due`, `change_given` (denom, count), `voucher_out`, `cancelled`, `rounding_gift`. |
 | `accepted_now` | On the cash screen: every denomination with `ok` true or false. |
 | `message` | Last customer message: `id`, `text`, `text_fr`, `level` (info, ok, warn, error). |
 | `inventory` | `profile`, `recyclers` (denom, count, capacity, low), `cashbox`, `cashbox_pieces`, `cashbox_capacity`, `recycler_value`, `cashbox_value`. |
-| `alerts` | `level`, `kind` (empty, low, full, cashbox_full, fault), `denom`, `text` for faults. |
+| `alerts` | `level`, `kind` (empty, low, full, cashbox_full, fault), `denom`, and for faults `text` and `text_fr`. |
 | `events` | The last 40 activity lines, newest first: `ts`, `text`, `level`. |
 | `devices` | `acceptor_enabled`, `dispenser_fault`, `dispenser_jam_next`, `card_mode`. |
 | `today` | `count`, `sales`, `cash`, `card`, `cancelled`. |

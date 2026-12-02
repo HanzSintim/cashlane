@@ -1,10 +1,10 @@
 # Staff guide
 
-The staff screen is at `/operator` (for example http://localhost:8400/operator). It shows one lane and updates live. It is in English.
+The staff screen is at `/operator` (for example http://localhost:8400/operator). It shows one lane and updates live. It starts in French; the language button switches to English and the choice is remembered on that device. Fault alerts are translated; the activity log is kept as written, in English.
 
 ## Signing in
 
-Every action on the staff screen needs the staff PIN, and the screen opens with a sign in box over it. (The live data feed behind the screen is not locked yet; see [limits](11-limits-and-next-steps.md).)
+Everything on the staff screen needs the staff PIN: the actions, and the live data itself (stock, takings, alerts, activity), which only starts flowing after sign in.
 
 * **First start:** if `CASHLANE_STAFF_PIN` is set (4 to 8 digits), that becomes the PIN. If not, a random 6 digit PIN is generated and printed **once** in the server console: `[cashlane] new staff PIN: ......`. Write it down.
 * The PIN is stored only as a salted hash in `data/staff.json`. Nobody can read it back from the file. To set a new PIN, stop the server, delete `data/staff.json`, set `CASHLANE_STAFF_PIN`, and start again.

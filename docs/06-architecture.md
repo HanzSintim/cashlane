@@ -43,7 +43,8 @@ The lane never knows what is behind the interfaces. Swapping simulators for driv
 | `staff.py` | Staff PIN and tokens. |
 | `audit.py` | Sealed sales log: seal and verify. |
 | `i18n.py` | French for customer messages. |
-| `daysim.py` | Whole day simulation. |
+| `daysim.py` | Whole day simulation, with payout faults and a time model. |
+| `studies.py` | Sweeps built on it: cash share, float size, faults, time per customer. |
 | `server.py` | HTTP routes, WebSocket, run modes, start up. |
 
 ## The sale state machine
@@ -88,7 +89,7 @@ The server is a single asyncio event loop.
 
 ## Live updates
 
-Every change ends with `broadcast()`: it journals the session to `session.json`, then, if any screen is connected, builds one **snapshot** (session, accepted pieces, message, stock, alerts, events, device status, today's totals, log status) and queues it for each WebSocket. Both screens simply redraw from the latest snapshot. The snapshot is described in the [API](09-api.md#the-snapshot).
+Every change ends with `broadcast()`: it journals the session to `session.json`, then, if any screen is connected, builds one **snapshot** (session, accepted pieces, message, stock, alerts, events, device status, today's totals, log status). Staff feeds get all of it; customer feeds get a cut down **customer view** with only the sale in progress. Both screens simply redraw from the latest message. The snapshot is described in the [API](09-api.md#the-snapshot).
 
 ## The screens
 

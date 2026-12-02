@@ -16,15 +16,15 @@ This repository is the **software proof of concept**. All the software runs toda
 | --- | --- |
 | Checkout logic (basket, cash, card, change, vouchers, refunds) | Done, tested |
 | Change making from a limited stock | Done, exact, fast |
-| Customer screen (French by default, English) and staff screen | Done |
+| Customer screen and staff screen, both French by default with English | Done |
 | Drivers for a note validator (SSP) and a coin validator with hoppers (ccTalk) | Done, tested against emulators; not yet against real units |
-| Receipt printer (ESC/POS) with voucher QR codes | Done, tested against an emulator |
-| Staff PIN, tamper evident sales log, recovery after a power cut | Done, tested |
-| Whole day simulation to choose the hardware | Done, results in `results/` |
+| Receipt printer (ESC/POS) with voucher QR codes, in the customer's language | Done, tested against an emulator |
+| Staff PIN (actions and live staff data), tamper evident sales log, recovery after a power cut | Done, tested |
+| Whole day simulation and studies (cash share, float size, faults, time per customer) | Done, results in `results/` |
 | Card terminal | Simulated only; needs the payment provider's SDK |
 | Circuit work (LTspice, KiCad) | Paused on purpose until the software is reviewed |
 
-72 automated tests, all passing.
+74 automated tests, all passing.
 
 ## Try it in two minutes
 
@@ -42,12 +42,13 @@ Open http://localhost:8400/operator for the staff screen. The first start prints
 
 To run the same screens on the real device drivers talking to emulated hardware:
 
-```
-set CASHLANE_DEVICES=emulated
-.venv\Scripts\python -m cashlane.server
+```powershell
+$env:CASHLANE_DEVICES = "emulated"; .venv\Scripts\python -m cashlane.server
 ```
 
 Run the tests with `.venv\Scripts\python -m pytest`.
+
+**New here? Read [Start here](docs/00-start-here.md)**: launching it on this computer, a tour of every part of both screens, and a list of things to try (a jam turned into a voucher, a power cut mid payment, a tampered log, and more).
 
 ## Documentation
 
@@ -55,6 +56,7 @@ Read in this order, from using it to how it works inside.
 
 | Document | For |
 | --- | --- |
+| [Start here](docs/00-start-here.md) | Launch it, tour every part, try every feature |
 | [Customer guide](docs/01-customer-guide.md) | How a shopper uses the lane, screen by screen |
 | [Staff guide](docs/02-staff-guide.md) | Signing in, refilling change, emptying the cashbox, handling every alert |
 | [Install and run](docs/03-install-and-run.md) | Setup, run modes, settings, data files, resetting |
@@ -85,10 +87,11 @@ cashlane/            Python package (server, checkout logic, drivers)
   audit.py           sealed sales log
   i18n.py            French versions of customer messages
   daysim.py          whole day simulation
+  studies.py         cash share, float size, fault and timing studies
   server.py          HTTP and WebSocket server
 static/              customer and staff screens (HTML, CSS, JavaScript)
 data/catalog.json    demo products (the only tracked data file)
 results/             day simulation results
-tests/               72 tests
+tests/               74 tests
 docs/                this documentation
 ```

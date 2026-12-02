@@ -55,12 +55,12 @@ All settings are environment variables read at start.
 
 Example, emulated hardware with a 6 hopper build and round up, on port 8401:
 
-```
-set CASHLANE_DEVICES=emulated
-set CASHLANE_PROFILE=nv9_6_hoppers_roundup
-set PORT=8401
+```powershell
+$env:CASHLANE_DEVICES = "emulated"; $env:CASHLANE_PROFILE = "nv9_6_hoppers_roundup"; $env:PORT = "8401"
 .venv\Scripts\python -m cashlane.server
 ```
+
+(These are PowerShell commands. In the old Command Prompt the same is `set CASHLANE_DEVICES=emulated` and so on.)
 
 ## Data files
 
@@ -99,6 +99,7 @@ Prices are whole cents. The demo barcodes start with `2`, a range for in store u
 
 | Command | Does |
 | --- | --- |
-| `.venv\Scripts\python -m pytest` | Runs the 72 tests (about 5 seconds). |
+| `.venv\Scripts\python -m pytest` | Runs the 74 tests (about 15 seconds). |
+| `.venv\Scripts\python -m cashlane.studies --days 10 --out results\my_studies.json` | Cash share, float size, payout fault and time per customer studies (about 3 minutes). |
 | `.venv\Scripts\python -m cashlane.daysim --days 20 --refill-every 25 --out results\my_run.json` | Whole day simulation for every profile. Options: `--customers`, `--cash-share`, `--profiles`. See [the day simulation](04-day-simulation.md). |
 | `.venv\Scripts\python -m cashlane.audit data\transactions.jsonl` | Checks the sealed sales log. Exit code 0 if intact, 1 if not. |

@@ -13,9 +13,8 @@ The drivers are built from the published protocols and tested against emulators 
 | Card terminal | Card payments are simulated. | Integrate the chosen payment provider's terminal SDK behind `CardTerminal`. |
 | eSSP encryption | Needed only for a note recycler (`full_recycler` build). | Key exchange and AES layer in `protocols/ssp.py`. |
 | Hopper cipher codes | Some hoppers refuse to pay without one. | Add per model once the hopper is chosen. |
-| Live data feed is open | Anyone on the machine can read the WebSocket snapshot (stock, events). Staff **actions** are locked. | Split a customer feed from a staff feed and put the staff one behind the token. |
-| Receipts are in English | The screen is French by default, the printed receipt is not. | Print in the customer's language. |
-| Staff screen is English only | | Translate like the customer screen. |
+| Activity log in English only | The staff screen and alerts are in French, the activity lines are not. | Translate the log lines like the alerts. |
+| Time model is a guess | The seconds per step in the day simulation are rough. | Time real people at a real or mock lane and put the figures in `Assumptions`. |
 | One lane per server | Shops have several lanes and one staff view. | A shared back office listing lanes. |
 | No weighing, bagging area scale, age checks, promotions or VAT on receipts | Standard in real self checkouts. | Outside the cash question this prototype answers. |
 | Till certification | A shop in France needs NF525 (or equivalent) certified till software. | The sealed log is the base mechanism; certification is a separate process. |

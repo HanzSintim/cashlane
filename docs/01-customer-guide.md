@@ -4,7 +4,7 @@ This is how a shopper uses a CashLane self checkout. Every step below matches wh
 
 ## Language
 
-The screen starts in **French**. The button at the top right (`English` / `Français`) switches language for the current customer. When the sale ends, the next customer starts in French again. Prices follow the language: `7,99 €` in French, `€7.99` in English.
+The screen starts in **French**. The button at the top right (`English` / `Français`) switches language for the current customer. When the sale ends, the next customer starts in French again. Prices follow the language (`7,99 €` in French, `€7.99` in English), and so does the printed receipt, including product names.
 
 ## 1. Scan your items
 

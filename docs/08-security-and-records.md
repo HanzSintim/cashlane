@@ -5,6 +5,7 @@
 `cashlane/staff.py`.
 
 * Every staff endpoint (`/api/op/...`) needs a token in the `X-Staff-Token` header. Without a valid one the answer is HTTP 401. The customer side is open.
+* Live data is split in two. The customer feed (`/ws`) and customer answers carry only the sale in progress. Stock, takings, alerts and the activity log travel only on the staff feed (`/ws/staff`), which wants a valid token as its first message. The token is never put in a URL.
 * A token comes from `POST /api/staff/login` with the right PIN. It lasts 8 hours. The staff screen keeps it in the browser's session storage, so closing the tab forgets it.
 * The PIN is never stored. `staff.json` holds a random 16 byte salt and a PBKDF2 SHA 256 hash with 200,000 iterations. Checking uses a constant time comparison.
 * Five wrong PINs lock sign in for 60 seconds.

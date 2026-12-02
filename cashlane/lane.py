@@ -601,7 +601,7 @@ class Lane:
         return {
             "lane": self.lane_id,
             "session": {
-                "id": s.id, "state": s.state, "items": s.items, "total": s.total,
+                "id": s.id, "state": s.state, "lang": s.lang, "items": s.items, "total": s.total,
                 "cash_in": s.cash_in, "cash_total": s.cash_total, "card_paid": s.card_paid,
                 "vouchers_in": s.vouchers_in, "paid": s.paid, "remaining": s.remaining,
                 "change_due": s.change_due,
