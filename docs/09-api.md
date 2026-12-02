@@ -1,0 +1,73 @@
+# HTTP and WebSocket API
+
+The screens use only these. Requests and answers are JSON. Amounts are cents.
+
+Errors from the checkout come back as HTTP **409** with `{"detail": {"en": "...", "fr": "..."}}`. Staff endpoints without a valid token answer **401**.
+
+## Pages
+
+| Method | Path | Returns |
+| --- | --- | --- |
+| GET | `/` | Customer screen |
+| GET | `/operator` | Staff screen |
+| GET | `/static/...` | Scripts, styles |
+
+## Customer
+
+All return the new snapshot unless noted.
+
+| Method | Path | Body | Does |
+| --- | --- | --- | --- |
+| GET | `/api/state` | | Current snapshot. |
+| GET | `/api/catalog` | | The product list. |
+| POST | `/api/scan` | `{"code": "2000000000015"}` | Adds an item, or applies a voucher code starting `CL-`. |
+| POST | `/api/qty` | `{"code": "...", "qty": 2}` | Sets a quantity (0 removes). |
+| POST | `/api/pay/cash` | | Opens the cash screen. |
+| POST | `/api/pay/card` | | Starts a card payment for what is left. Answers at once; the result arrives on the WebSocket. |
+| POST | `/api/pay/finish` | | Finishes a basket fully paid by vouchers. |
+| POST | `/api/back` | | Leaves the cash screen (only before any cash). |
+| POST | `/api/cancel` | | Clears the basket, or cancels a cash payment and refunds. |
+| POST | `/api/new` | | Starts the next customer after a finished sale. |
+
+## Hardware simulator
+
+Only for the simulator panel.
+
+| Method | Path | Body | Does |
+| --- | --- | --- | --- |
+| POST | `/api/sim/insert` | `{"denom": 2000, "fake": false}` | A customer puts a piece in. |
+| POST | `/api/sim/jam` | `{"on": true}` | Jams the next payout. |
+| POST | `/api/sim/card` | `{"on": false}` | Next card declined (`true` approves). |
+| POST | `/api/sim/paper` | `{"on": false}` | Receipt paper out (`true` loads it). |
+| GET | `/api/sim/receipt` | | Last printed receipt as text, receipt count, paper state. |
+
+## Staff
+
+| Method | Path | Body | Does |
+| --- | --- | --- | --- |
+| POST | `/api/staff/login` | `{"pin": "......"}` | Returns `{"token": "..."}`; 401 wrong PIN, 429 locked. |
+| POST | `/api/staff/logout` | | Ends the token in `X-Staff-Token`. |
+| GET | `/api/op/check` | | 200 if the token is valid. |
+| POST | `/api/op/refill` | `{"denom": 200, "count": 50}` | Records coins added to a hopper (up to its capacity). |
+| POST | `/api/op/float` | | Tops every recycler up to the standard float. |
+| POST | `/api/op/empty-cashbox` | | Records the cashbox emptied. |
+| POST | `/api/op/clear-fault` | | Clears the payout fault and recovery alerts. |
+
+## WebSocket `/ws`
+
+On connect it sends the snapshot, then a new one after every change.
+
+## The snapshot
+
+| Field | Content |
+| --- | --- |
+| `lane` | Lane name. |
+| `session` | `id`, `state`, `items` (code, name, name_fr, price, qty), `total`, `cash_in` (pieces), `cash_total`, `card_paid`, `vouchers_in`, `paid`, `remaining`, `change_due`, `change_given` (denom, count), `voucher_out`, `cancelled`, `rounding_gift`. |
+| `accepted_now` | On the cash screen: every denomination with `ok` true or false. |
+| `message` | Last customer message: `id`, `text`, `text_fr`, `level` (info, ok, warn, error). |
+| `inventory` | `profile`, `recyclers` (denom, count, capacity, low), `cashbox`, `cashbox_pieces`, `cashbox_capacity`, `recycler_value`, `cashbox_value`. |
+| `alerts` | `level`, `kind` (empty, low, full, cashbox_full, fault), `denom`, `text` for faults. |
+| `events` | The last 40 activity lines, newest first: `ts`, `text`, `level`. |
+| `devices` | `acceptor_enabled`, `dispenser_fault`, `dispenser_jam_next`, `card_mode`. |
+| `today` | `count`, `sales`, `cash`, `card`, `cancelled`. |
+| `log` | `ok`, `records`, `why`. |
