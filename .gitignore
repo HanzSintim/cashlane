@@ -1,0 +1,9 @@
+.venv/
+__pycache__/
+.pytest_cache/
+*.pyc
+
+# Runtime state written by the lane; catalog.json is the only tracked data file.
+data/inventory.json
+data/vouchers.json
+data/transactions.jsonl
