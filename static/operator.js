@@ -72,6 +72,9 @@ function render(S) {
 
   $("log").innerHTML = S.events.map((e) => `<li><time>${new Date(e.ts * 1000).toLocaleTimeString()}</time><span class="${e.level}">${esc(e.text)}</span></li>`).join("");
   $("clear").disabled = !S.devices.dispenser_fault;
+  $("logStatus").textContent = S.log.ok
+    ? `Sales log intact: ${S.log.records} sealed records.`
+    : `Sales log broken: ${S.log.why}.`;
 }
 
 $("float").onclick = () => act("/api/op/float");

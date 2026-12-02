@@ -20,6 +20,7 @@ import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from .audit import seal, verify
 from .change import make_change
 from .devices import CardTerminal, CashAcceptor, CashDispenser
 from .inventory import Inventory
@@ -94,6 +95,9 @@ class Lane:
             json.loads(self._vouchers_path.read_text()) if self._vouchers_path.exists() else {}
         )
         self._tx_path = data_dir / "transactions.jsonl"
+        # Checked once at start. If broken, selling continues (new records
+        # chain onto the last good one) and the staff screen shows it.
+        self.log_status = verify(self._tx_path)
 
         self.session = Session(id=self._new_id())
         self.events: list[dict] = []
@@ -426,8 +430,11 @@ class Lane:
             "rounding_gift": s.rounding_gift,
         }
         self.today()  # make sure today's totals are loaded before adding to them
+        tx = seal(tx, self.log_status["last"])
         with self._tx_path.open("a", encoding="utf-8") as f:
-            f.write(json.dumps(tx) + "\n")
+            f.write(json.dumps(tx, ensure_ascii=False) + "\n")
+        self.log_status["last"] = tx["hash"]
+        self.log_status["records"] += 1
         self._count_tx(tx)
 
     # ------------------------------------------------------------------
@@ -493,6 +500,10 @@ class Lane:
         if self.dispenser.fault:
             alerts.insert(0, {"level": "error", "denom": None, "kind": "fault",
                               "text": "Change payout: " + self.dispenser.fault})
+        if not self.log_status["ok"]:
+            alerts.insert(0, {"level": "error", "denom": None, "kind": "fault",
+                              "text": f"Sales log tampered or damaged at line {self.log_status['bad_line']}: "
+                                      f"{self.log_status['why']}"})
         if self.printer_fault:
             alerts.insert(0, {"level": "error", "denom": None, "kind": "fault", "text": self.printer_fault})
         if acc_fault := getattr(self.acceptor, "fault", None):
@@ -519,4 +530,5 @@ class Lane:
                 "card_mode": getattr(self.card, "mode", None),
             },
             "today": self.today(),
+            "log": {k: self.log_status[k] for k in ("ok", "records", "why")},
         }
