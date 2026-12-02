@@ -147,6 +147,16 @@ async def scan(body: Code):
     return await run(lane.scan(body.code))
 
 
+class Lang(BaseModel):
+    lang: str
+
+
+@app.post("/api/lang")
+async def set_lang(body: Lang):
+    await lane.set_lang(body.lang)
+    return {"lang": lane.session.lang}
+
+
 @app.post("/api/qty")
 async def qty(body: Qty):
     return await run(lane.set_qty(body.code, body.qty))

@@ -37,14 +37,30 @@ def test_euro_sign_and_cut_round_trip():
 def test_sale_receipt_lists_items_payments_and_change(tmp_path):
     async def go():
         emu, lane = await rig(tmp_path)
+        await lane.set_lang("en")
         await lane.scan("2000000000091")
         await lane.pay_cash()
         await lane.acceptor.insert(1000)
         await settle()
         text = emu.receipts[-1]
-        assert "1 x Olive oil 75 cl" in text and "7.99 EUR" in text
+        assert "1 x Olive oil 75 cl" in text and "€7.99" in text
         assert "Cash" in text and "€10" in text and "Change" in text and "€2.01" in text
         assert all(len(line) <= 42 for line in text.splitlines())
+        await emu.stop()
+    asyncio.run(go())
+
+
+def test_receipt_is_french_by_default(tmp_path):
+    async def go():
+        emu, lane = await rig(tmp_path)
+        await lane.scan("2000000000091")
+        await lane.pay_cash()
+        await lane.acceptor.insert(1000)
+        await settle()
+        text = emu.receipts[-1]
+        assert "1 x Huile d'olive 75 cl" in text and "7,99 €" in text
+        assert "Espèces" in text and "Monnaie rendue" in text and "2,01 €" in text
+        assert "Merci de votre visite !" in text
         await emu.stop()
     asyncio.run(go())
 

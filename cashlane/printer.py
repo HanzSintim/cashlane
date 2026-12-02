@@ -65,34 +65,56 @@ class Receipt:
         return bytes(self.out)
 
 
-def sale_receipt(s, lane_id: str, shop: str = "CashLane demo shop") -> bytes:
-    r = Receipt().align("center").bold(True).size(2, 2).line(shop).size().bold(False)
-    r.line(f"{lane_id}  {time.strftime('%d/%m/%Y %H:%M')}").line(f"Sale {s.id}").align("left").rule()
+RECEIPT_TEXT = {
+    "en": {"shop": "CashLane demo shop", "sale": "Sale", "cancelled": "PAYMENT CANCELLED", "total": "TOTAL",
+           "voucher": "Voucher", "cash": "Cash", "card": "Card", "refund": "Refund", "change": "Change",
+           "rounded": "  incl. rounded up in your favour", "voucher_title": "CHANGE VOUCHER",
+           "voucher_use": "Scan at any lane or show at the service desk", "thanks": "Thank you!"},
+    "fr": {"shop": "CashLane magasin de démo", "sale": "Vente", "cancelled": "PAIEMENT ANNULÉ", "total": "TOTAL",
+           "voucher": "Bon", "cash": "Espèces", "card": "Carte", "refund": "Remboursement", "change": "Monnaie rendue",
+           "rounded": "  dont arrondi en votre faveur", "voucher_title": "BON DE MONNAIE",
+           "voucher_use": "À scanner à une caisse ou à l'accueil", "thanks": "Merci de votre visite !"},
+}
+
+
+def money_text(cents: int, lang: str) -> str:
+    """'7,99 €' in French, '€7.99' in English."""
+    if lang == "fr":
+        return f"{cents // 100},{cents % 100:02d} €"
+    return fmt(cents)
+
+
+def sale_receipt(s, lane_id: str, lang: str = "fr") -> bytes:
+    lang = lang if lang in RECEIPT_TEXT else "fr"
+    T = RECEIPT_TEXT[lang]
+    m = lambda c: money_text(c, lang)  # noqa: E731
+    name = lambda i: i.get("name_fr", i["name"]) if lang == "fr" else i["name"]  # noqa: E731
+    r = Receipt().align("center").bold(True).size(2, 2).line(T["shop"]).size().bold(False)
+    r.line(f"{lane_id}  {time.strftime('%d/%m/%Y %H:%M')}").line(f"{T['sale']} {s.id}").align("left").rule()
     if s.cancelled:
-        r.align("center").bold(True).line("PAYMENT CANCELLED").bold(False).align("left")
+        r.align("center").bold(True).line(T["cancelled"]).bold(False).align("left")
     else:
         for i in s.items:
-            r.pair(f"{i['qty']} x {i['name']}", fmt(i["price"] * i["qty"]).replace("€", "") + " EUR")
-        r.rule().bold(True).size(1, 2).pair("TOTAL", fmt(s.total).replace("€", "") + " EUR").size().bold(False).rule()
+            r.pair(f"{i['qty']} x {name(i)}", m(i["price"] * i["qty"]))
+        r.rule().bold(True).size(1, 2).pair(T["total"], m(s.total)).size().bold(False).rule()
     for v in s.vouchers_in:
-        r.pair(f"Voucher {v['code']}", fmt(v["amount"]))
+        r.pair(f"{T['voucher']} {v['code']}", m(v["amount"]))
     if s.cash_in:
-        r.pair("Cash", fmt(s.cash_total))
+        r.pair(T["cash"], m(s.cash_total))
         r.line("  " + " ".join(label(d) for d in s.cash_in))
     if s.card_paid:
-        r.pair(f"Card ({s.card_ref})", fmt(s.card_paid))
+        r.pair(f"{T['card']} ({s.card_ref})", m(s.card_paid))
     given = sum(d * n for d, n in s.change_given.items())
     if s.change_due or given:
-        r.pair("Refund" if s.cancelled else "Change", fmt(given))
+        r.pair(T["refund"] if s.cancelled else T["change"], m(given))
     if s.rounding_gift:
-        r.pair("  incl. rounded up in your favour", fmt(s.rounding_gift))
+        r.pair(T["rounded"], m(s.rounding_gift))
     if s.voucher_out:
         v = s.voucher_out
-        r.rule().align("center").bold(True).line("CHANGE VOUCHER").size(2, 2).line(fmt(v["amount"]))
+        r.rule().align("center").bold(True).line(T["voucher_title"]).size(2, 2).line(m(v["amount"]))
         r.size().line(v["code"]).bold(False).qr(v["code"])
-        r.line("Scan at any lane or show at the service desk").align("left")
-    return r.align("center").line().line("Thank you!").cut()
-
+        r.line(T["voucher_use"]).align("left")
+    return r.align("center").line().line(T["thanks"]).cut()
 
 class EscPosPrinter:
     """Sends receipts to a printer over a link and reads paper status."""

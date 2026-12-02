@@ -210,6 +210,7 @@ function showLangButton() {
 $("langToggle").onclick = () => {
   setLang(getLang() === "fr" ? "en" : "fr");
   showLangButton();
+  act("/api/lang", { lang: getLang() });  // so the receipt prints in it too
   if (S) render(true);
 };
 

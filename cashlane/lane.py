@@ -45,6 +45,7 @@ class Session:
     change_due: int = 0
     change_given: dict[int, int] = field(default_factory=dict)
     rounding_gift: int = 0  # cents paid above what was owed (round up policy)
+    lang: str = "fr"        # the customer's language, for the receipt
     voucher_out: dict | None = None
     cancelled: bool = False
     started: float = field(default_factory=time.time)
@@ -374,7 +375,7 @@ class Lane:
                 self._say(f"Printer problem: please note your voucher code {self.session.voucher_out['code']}.", "warn")
             return
         self.printer_fault = None
-        await self.printer.print(sale_receipt(self.session, self.lane_id))
+        await self.printer.print(sale_receipt(self.session, self.lane_id, self.session.lang))
 
     async def _pay_out(self, amount: int) -> int:
         """Dispense `amount` from the recyclers. Returns what could not be paid."""
@@ -427,6 +428,11 @@ class Lane:
             else:
                 raise LaneError(f"Cannot cancel while {s.state}")
         await self.broadcast()
+
+    async def set_lang(self, lang: str) -> None:
+        if lang in ("fr", "en"):
+            self.session.lang = lang
+            self._journal()
 
     async def new_session(self) -> None:
         async with self._lock:
