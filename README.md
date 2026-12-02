@@ -20,6 +20,14 @@ Then open http://localhost:8400 for the customer screen (with a hardware simulat
 
 Tests: `.venv\Scripts\python -m pytest`
 
+Hardware profile: set `CASHLANE_PROFILE` (see `cashlane/profiles.py`) before starting the server.
+
+Day simulation, which runs simulated customers through the real lane logic for each hardware profile:
+
+```
+.venv\Scripts\python -m cashlane.daysim --days 20 --refill-every 25 --out results/daysim_hourly_refill.json
+```
+
 ## Layout
 
 | Path | What it does |
@@ -27,6 +35,8 @@ Tests: `.venv\Scripts\python -m pytest`
 | `cashlane/money.py` | Euro amounts in whole cents |
 | `cashlane/change.py` | Exact change making from a limited stock |
 | `cashlane/inventory.py` | Change recyclers and the locked cashbox |
+| `cashlane/profiles.py` | Hardware builds: which pieces can be paid back out |
+| `cashlane/daysim.py` | Whole day simulation used to choose the hardware |
 | `cashlane/devices/` | Hardware interfaces and the simulators behind them |
 | `cashlane/lane.py` | Checkout rules: basket, payment, change, vouchers |
 | `cashlane/server.py` | HTTP and WebSocket API |
