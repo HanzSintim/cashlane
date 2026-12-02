@@ -15,9 +15,10 @@ The rules that make cash work without a cashier:
 
 import asyncio
 import json
+import os
 import secrets
 import time
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
 from .audit import seal, verify
@@ -98,6 +99,8 @@ class Lane:
         # Checked once at start. If broken, selling continues (new records
         # chain onto the last good one) and the staff screen shows it.
         self.log_status = verify(self._tx_path)
+        self._journal_path = data_dir / "session.json"
+        self.recovery_alert: str | None = None
 
         self.session = Session(id=self._new_id())
         self.events: list[dict] = []
@@ -135,6 +138,7 @@ class Lane:
         self._listeners.discard(q)
 
     async def broadcast(self) -> None:
+        self._journal()
         if not self._listeners:
             return
         snap = self.snapshot()
@@ -461,8 +465,67 @@ class Lane:
             self._log(f"Staff emptied the cashbox: {fmt(taken)}")
         await self.broadcast()
 
+    # ------------------------------------------------------------------
+    # crash recovery
+    def _journal(self) -> None:
+        """Save the sale in progress so a power cut cannot lose it."""
+        tmp = self._journal_path.with_suffix(".tmp")
+        data = asdict(self.session)
+        data["change_given"] = {str(k): v for k, v in data["change_given"].items()}
+        tmp.write_text(json.dumps(data))
+        os.replace(tmp, self._journal_path)  # atomic: old or new, never half
+
+    async def recover(self) -> str | None:
+        """Call once at start. Returns what was done, if anything."""
+        if not self._journal_path.exists():
+            return None
+        try:
+            data = json.loads(self._journal_path.read_text())
+            data["change_given"] = {int(k): v for k, v in data["change_given"].items()}
+            old = Session(**data)
+        except (ValueError, TypeError, KeyError):
+            return None
+        what = None
+        async with self._lock:
+            if old.state == "scanning" and (old.items or old.vouchers_in):
+                self.session = old
+                what = f"Restored basket of sale {old.id}"
+            elif old.state == "cash":
+                self.session = old
+                await self._refresh_allowed()
+                await self.acceptor.enable()
+                self._say("Sorry for the wait. Your payment is still here: carry on.", "info")
+                what = f"Resumed cash payment of sale {old.id} ({fmt(old.cash_total)} already in)"
+            elif old.state == "card":
+                # The card may or may not have been charged: staff must look.
+                old.state = "cash" if old.cash_in else "scanning"
+                self.session = old
+                if old.state == "cash":
+                    await self._refresh_allowed()
+                    await self.acceptor.enable()
+                self.recovery_alert = (f"Power lost during a card payment on sale {old.id}. "
+                                       "Check the card terminal before the customer pays again.")
+                what = self.recovery_alert
+            elif old.state == "dispensing":
+                # Coins were taken off the books before payout; we cannot know
+                # how many really came out. Give the customer the benefit.
+                self.session = old
+                unconfirmed = old.change_due - value(old.change_given)
+                if unconfirmed > 0:
+                    old.voucher_out = self._issue_voucher(unconfirmed, "power lost during payout")
+                old.state = "done"
+                self._record()
+                self.recovery_alert = (f"Power lost while paying change on sale {old.id}. "
+                                       "Count the hoppers and correct the levels.")
+                what = self.recovery_alert
+            if what:
+                self._log(what, "warn" if old.state != "done" else "error")
+        await self.broadcast()
+        return what
+
     async def clear_fault(self) -> None:
         async with self._lock:
+            self.recovery_alert = None
             await self.dispenser.clear_fault()
             self._log("Staff cleared the dispenser fault")
             if self.session.state == "cash":
@@ -500,6 +563,8 @@ class Lane:
         if self.dispenser.fault:
             alerts.insert(0, {"level": "error", "denom": None, "kind": "fault",
                               "text": "Change payout: " + self.dispenser.fault})
+        if self.recovery_alert:
+            alerts.insert(0, {"level": "error", "denom": None, "kind": "fault", "text": self.recovery_alert})
         if not self.log_status["ok"]:
             alerts.insert(0, {"level": "error", "denom": None, "kind": "fault",
                               "text": f"Sales log tampered or damaged at line {self.log_status['bad_line']}: "

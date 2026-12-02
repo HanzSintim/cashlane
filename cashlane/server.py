@@ -65,6 +65,8 @@ async def lifespan(_: FastAPI):
         lane = await build_emulated_lane(DATA)
     printer_emu.start()
     lane.printer = EscPosPrinter(printer_emu.host_end)
+    if what := await lane.recover():
+        print(f"[cashlane] recovered: {what}")
     yield
     await printer_emu.stop()
     if machine:
