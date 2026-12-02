@@ -39,6 +39,43 @@ PATTERNS = [
 ]
 
 
+# Staff screen fault alerts.
+STAFF_PATTERNS = [
+    (r"Change payout: (.+)", None),  # prefix, translated around the inner text
+    (r"Payout jammed at (\S+)", r"Rendu bloqué à \1"),
+    (r"Hopper (\S+) stopped with (\d+) unpaid", r"Le monnayeur \1 s'est arrêté avec \2 pièces non rendues"),
+    (r"Hopper (\S+) not answering \((.*)\)", r"Le monnayeur \1 ne répond pas (\2)"),
+    (r"No hopper for (\S+)", r"Aucun monnayeur pour \1"),
+    (r"Coin validator not answering \((.*)\)", r"Le monnayeur d'entrée ne répond pas (\1)"),
+    (r"Note validator not answering \((.*)\)", r"Le lecteur de billets ne répond pas (\1)"),
+    (r"Note jammed: staff needed \(note safe in the cashbox path\)", r"Billet coincé : intervention nécessaire (billet hors de portée du client)"),
+    (r"Note jammed: staff needed", r"Billet coincé : intervention nécessaire"),
+    (r"Note cashbox full", r"Coffre à billets plein"),
+    (r"Receipt printer out of paper", r"Imprimante de tickets sans papier"),
+    (r"Receipt printer not answering", r"L'imprimante de tickets ne répond pas"),
+    (r"Power lost during a card payment on sale (\S+)\. Check the card terminal before the customer pays again\.",
+     r"Coupure pendant un paiement par carte (vente \1). Vérifiez le terminal avant que le client ne paie à nouveau."),
+    (r"Power lost while paying change on sale (\S+)\. Count the hoppers and correct the levels\.",
+     r"Coupure pendant le rendu de monnaie (vente \1). Comptez les monnayeurs et corrigez les niveaux."),
+    (r"Sales log tampered or damaged at line (\d+): record changed after it was written",
+     r"Journal des ventes modifié ou abîmé à la ligne \1 : enregistrement modifié après écriture"),
+    (r"Sales log tampered or damaged at line (\d+): chain broken \(record removed or reordered\)",
+     r"Journal des ventes modifié ou abîmé à la ligne \1 : chaîne rompue (enregistrement supprimé ou déplacé)"),
+    (r"Sales log tampered or damaged at line (\d+): not valid JSON",
+     r"Journal des ventes modifié ou abîmé à la ligne \1 : ligne illisible"),
+]
+
+
+def fr_staff(text: str) -> str:
+    m = re.fullmatch(r"Change payout: (.+)", text)
+    if m:
+        return "Rendu de monnaie : " + fr_staff(m.group(1))
+    for pattern, repl in STAFF_PATTERNS[1:]:
+        if re.fullmatch(pattern, text):
+            return re.sub(pattern, repl, text)
+    return text
+
+
 def fr(text: str) -> str:
     if text in EXACT:
         return EXACT[text]

@@ -1,64 +1,65 @@
 <!doctype html>
-<html lang="en">
+<html lang="fr">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>CashLane · Staff</title>
-  <link rel="stylesheet" href="/static/app.css?v=3">
+  <link rel="stylesheet" href="/static/app.css?v=4">
 </head>
 <body>
   <header class="bar">
-    <div class="brand">Cash<span>Lane</span> staff</div>
+    <div class="brand">Cash<span>Lane</span> <span data-t="staff">staff</span></div>
     <div class="muted" id="lane">Lane 1</div>
     <div class="grow"></div>
     <span class="muted" id="laneState"></span>
     <span class="dot" id="link" title="Connection"></span>
-    <button id="signout">Sign out</button>
+    <button id="langToggle">English</button>
+    <button id="signout" data-t="signOut">Sign out</button>
   </header>
   <div id="signin" class="signin" hidden>
     <form class="card" id="signinForm">
-      <h2>Staff sign in</h2>
+      <h2 data-t="signInTitle">Staff sign in</h2>
       <input id="pin" type="password" inputmode="numeric" autocomplete="off" placeholder="PIN" maxlength="8">
-      <button class="primary" type="submit">Sign in</button>
+      <button class="primary" type="submit" data-t="signIn">Sign in</button>
       <p class="muted" id="signinMsg"></p>
     </form>
   </div>
   <div class="op">
     <div class="stats">
-      <div class="card stat"><span>Sales today</span><b class="num" id="sSales"></b></div>
-      <div class="card stat"><span>Of which cash (net of change)</span><b class="num" id="sCash"></b></div>
-      <div class="card stat"><span>Of which card</span><b class="num" id="sCard"></b></div>
-      <div class="card stat"><span>Change float in recyclers</span><b class="num" id="sFloat"></b></div>
-      <div class="card stat"><span>In the locked cashbox</span><b class="num" id="sBox"></b></div>
+      <div class="card stat"><span data-t="salesToday">Sales today</span><b class="num" id="sSales"></b></div>
+      <div class="card stat"><span data-t="ofCash">Of which cash (net of change)</span><b class="num" id="sCash"></b></div>
+      <div class="card stat"><span data-t="ofCard">Of which card</span><b class="num" id="sCard"></b></div>
+      <div class="card stat"><span data-t="float">Change float in recyclers</span><b class="num" id="sFloat"></b></div>
+      <div class="card stat"><span data-t="inBox">In the locked cashbox</span><b class="num" id="sBox"></b></div>
     </div>
     <section class="card">
-      <h2>Change recyclers</h2>
+      <h2 data-t="recyclers">Change recyclers</h2>
       <table class="levels">
-        <thead><tr><th>Piece</th><th>Count</th><th>Level</th><th></th></tr></thead>
+        <thead><tr><th data-t="piece">Piece</th><th data-t="count">Count</th><th data-t="level">Level</th><th></th></tr></thead>
         <tbody id="levels"></tbody>
       </table>
       <div class="tools">
-        <button class="primary" id="float">Top up to standard float</button>
-        <button id="empty">Empty the cashbox</button>
-        <button id="clear">Mark faults as dealt with</button>
+        <button class="primary" id="float" data-t="topUp">Top up to standard float</button>
+        <button id="empty" data-t="emptyBox">Empty the cashbox</button>
+        <button id="clear" data-t="clearFaults">Mark faults as dealt with</button>
       </div>
     </section>
     <div class="col">
       <section class="card">
-        <h2>Needs attention</h2>
+        <h2 data-t="attention">Needs attention</h2>
         <ul class="alerts" id="alerts"></ul>
       </section>
       <section class="card">
-        <h2>Cashbox</h2>
+        <h2 data-t="cashbox">Cashbox</h2>
         <div id="cashbox"></div>
       </section>
       <section class="card">
-        <h2>Activity</h2>
+        <h2 data-t="activity">Activity</h2>
         <p class="muted" id="logStatus"></p>
         <ul class="log" id="log"></ul>
       </section>
     </div>
   </div>
-  <script type="module" src="/static/operator.js?v=3"></script>
+  <script type="module" src="/static/operator.js?v=4"></script>
 </body>
 </html>

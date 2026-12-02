@@ -25,6 +25,10 @@ button {
 }
 button:hover { background: var(--panel-2); }
 button:disabled { opacity: .45; cursor: default; }
+/* Neutral focus ring instead of the browser's coloured one. */
+:focus { outline: none; }
+:focus-visible, input:focus { outline: 2px solid #1d2125; outline-offset: 2px; }
+header.bar :focus-visible, #sim :focus-visible { outline-color: #f1f3f5; }
 button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); font-weight: 600; }
 button.primary:hover { background: #3a3f45; border-color: #3a3f45; }
 button.danger { color: var(--strong); border-color: var(--strong); font-weight: 600; }
@@ -165,6 +169,16 @@ table.levels { width: 100%; border-collapse: collapse; }
 .op .col { display: flex; flex-direction: column; gap: 22px; }
 .op h2 { margin: 0 0 12px; font-size: 1.05rem; }
 .op .tools { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+.levels .row-tools { white-space: nowrap; }
+@media (max-width: 1000px) {
+  .op { grid-template-columns: 1fr; padding: 14px; gap: 14px; }
+  .op .stats { grid-template-columns: repeat(2, 1fr); gap: 10px; }
+  .meter { min-width: 60px; }
+}
+@media (max-width: 560px) {
+  .op .stats { grid-template-columns: 1fr; }
+  header.bar { flex-wrap: wrap; gap: 8px; padding: 10px 14px; }
+}
 .signin { position: fixed; inset: 0; background: rgba(29, 33, 37, .55); display: grid; place-items: center; z-index: 10; }
 .signin[hidden] { display: none; }
 .signin form { width: min(320px, 90vw); display: flex; flex-direction: column; gap: 12px; }

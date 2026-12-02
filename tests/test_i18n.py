@@ -36,6 +36,23 @@ def test_messages_with_values_have_french():
     assert fr("Voucher CL-1 applied: €2.52.") == "Bon CL-1 appliqué : €2.52."
 
 
+def test_staff_fault_alerts_have_french():
+    from cashlane.i18n import fr_staff
+    samples = [
+        "Change payout: Hopper €2 stopped with 3 unpaid",
+        "Change payout: Payout jammed at 200c",
+        "Coin validator not answering (timeout from 2 for header 229)",
+        "Note jammed: staff needed (note safe in the cashbox path)",
+        "Receipt printer out of paper",
+        "Power lost during a card payment on sale 20261202-1. Check the card terminal before the customer pays again.",
+        "Power lost while paying change on sale 20261202-1. Count the hoppers and correct the levels.",
+        "Sales log tampered or damaged at line 4: chain broken (record removed or reordered)",
+    ]
+    for s in samples:
+        assert fr_staff(s) != s, s
+    assert fr_staff("Change payout: Hopper €2 stopped with 3 unpaid").startswith("Rendu de monnaie : Le monnayeur €2")
+
+
 def test_found_the_messages():
     # Guard against the regex silently matching nothing.
     assert sum(1 for _ in customer_messages()) > 10

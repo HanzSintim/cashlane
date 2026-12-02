@@ -24,7 +24,7 @@ from pathlib import Path
 from .audit import seal, verify
 from .change import make_change
 from .devices import CardTerminal, CashAcceptor, CashDispenser
-from .i18n import fr
+from .i18n import fr, fr_staff
 from .inventory import Inventory
 from .money import fmt, label, value
 from .printer import EscPosPrinter, sale_receipt
@@ -591,6 +591,9 @@ class Lane:
             alerts.insert(0, {"level": "error", "denom": None, "kind": "fault", "text": self.printer_fault})
         if acc_fault := getattr(self.acceptor, "fault", None):
             alerts.insert(0, {"level": "error", "denom": None, "kind": "fault", "text": acc_fault})
+        for a in alerts:
+            if a["kind"] == "fault":
+                a["text_fr"] = fr_staff(a["text"])
         return {
             "lane": self.lane_id,
             "session": {
