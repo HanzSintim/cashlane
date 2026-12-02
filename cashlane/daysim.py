@@ -41,6 +41,20 @@ class Assumptions:
     item_price_sigma: float = 0.75      # lognormal spread of item prices
     coins_first_share: float = 0.4      # cash payers who use coins before notes
     refill_every: int = 0               # staff check every N customers (0 = never)
+    # Faults: chance that a payout jams part way. Staff clear it at their
+    # next check (so with refill_every = 0 it stays jammed all day).
+    jam_per_payout: float = 0.0
+    # Time model, seconds. Rough figures for a first estimate; change them
+    # after timing real people at a real lane.
+    t_start: float = 8.0                # walk up, put the basket down
+    t_per_item: float = 3.0             # scan and bag one item
+    t_card: float = 12.0                # insert or tap, PIN, approval
+    t_note: float = 4.0                 # take out, insert, validator reads and stacks
+    t_coin: float = 1.8                 # pick a coin, drop it, validate
+    t_refused: float = 4.0              # piece comes back, customer picks another
+    t_per_coin_out: float = 0.15        # hopper payout speed
+    t_take_change: float = 4.0          # collect change from the cup
+    t_end: float = 5.0                  # receipt, pick up bags
 
 
 @dataclass
@@ -67,6 +81,11 @@ class DayResult:
     refill_visits: int = 0
     refill_pieces: dict = field(default_factory=dict)
     cashbox_pieces: int = 0
+    jams: int = 0
+    customers_during_fault: int = 0     # cash customers who came while change was out of order
+    time_cash: float = 0.0              # total service seconds, cash customers
+    time_card: float = 0.0              # total service seconds, card only customers
+    time_mixed: float = 0.0             # cash customers who finished by card
     seconds: float = 0.0
 
 
@@ -85,11 +104,12 @@ def item_price(rng: random.Random, a: Assumptions) -> int:
     return cents
 
 
-def basket_total(rng: random.Random, a: Assumptions) -> int:
+def basket(rng: random.Random, a: Assumptions) -> tuple[int, int]:
+    """(total in cents, number of items)"""
     n = 1
     while rng.random() > 1 / a.items_mean:
         n += 1
-    return sum(item_price(rng, a) for _ in range(n))
+    return sum(item_price(rng, a) for _ in range(n)), n
 
 
 COIN_WEIGHTS = {200: 6, 100: 8, 50: 8, 20: 12, 10: 14, 5: 14, 2: 18, 1: 20}
@@ -175,15 +195,24 @@ async def run_day(profile: Profile, seed: int, a: Assumptions) -> DayResult:
         tmp = Path(tmp)
         (tmp / "catalog.json").write_text(CATALOG.read_text(encoding="utf-8"), encoding="utf-8")
         lane = Lane(tmp, SimCashAcceptor(speed=0), SimDispenser(speed=0), SimCardTerminal(speed=0),
-                    profile=profile)
+                    profile=profile, journal=False)
+        # Faults draw from their own random stream, so switching them on
+        # does not change the customers, baskets or wallets.
+        fault_rng = random.Random(seed + 1_000_003)
         for i in range(a.customers_per_day):
-            total = basket_total(rng, a)
+            total, n_items = basket(rng, a)
             lane.session.items = [{"code": "SIM", "name": "Basket", "price": total, "qty": 1}]
             res.customers += 1
+            t = a.t_start + n_items * a.t_per_item + a.t_end
             if rng.random() >= a.cash_share:
                 await lane.pay_card()
+                res.time_card += t + a.t_card
             else:
                 res.cash_customers += 1
+                if lane.dispenser.fault:
+                    res.customers_during_fault += 1
+                elif a.jam_per_payout and fault_rng.random() < a.jam_per_payout:
+                    lane.dispenser.jam_next = True
                 await lane.pay_cash()
                 purse = wallet(rng, total)
                 plan = payment_plan(rng, purse, total, rng.random() < a.coins_first_share)
@@ -193,14 +222,28 @@ async def run_day(profile: Profile, seed: int, a: Assumptions) -> DayResult:
                         break
                     before = len(lane.session.cash_in)
                     await lane.acceptor.insert(piece)
+                    t += a.t_note if piece >= 500 else a.t_coin
                     if len(lane.session.cash_in) == before:
                         refused_here += 1
+                        t += a.t_refused
                 if refused_here:
                     res.customers_refused += 1
                     res.refused_inserts += refused_here
-                if lane.session.state == "cash":
+                mixed = lane.session.state == "cash"
+                if mixed:
                     res.forced_to_card += 1
                     await lane.pay_card()
+                    t += a.t_card
+                coins_out = sum(lane.session.change_given.values())
+                if coins_out:
+                    t += coins_out * a.t_per_coin_out + a.t_take_change
+                if mixed:
+                    res.time_mixed += t
+                else:
+                    res.time_cash += t
+                if lane.dispenser.fault and not getattr(lane, "_sim_fault_counted", False):
+                    res.jams += 1
+                    lane._sim_fault_counted = True
             s = lane.session
             res.cash_taken += s.cash_total
             res.change_paid += value(s.change_given)
@@ -221,6 +264,9 @@ async def run_day(profile: Profile, seed: int, a: Assumptions) -> DayResult:
                     res.first_empty_customer, res.first_empty_denom = i + 1, empty[0]
             await lane.new_session()
             if a.refill_every and (i + 1) % a.refill_every == 0:
+                if lane.dispenser.fault:
+                    await lane.clear_fault()     # staff clear the jam on their round
+                    lane._sim_fault_counted = False
                 inv = lane.inventory
                 low = [d for d in profile.recyclable if inv.stock[d] < profile.low[d]]
                 if low:
@@ -263,12 +309,32 @@ def summarise(days: list[DayResult]) -> dict:
         "days_with_an_empty_recycler": len(empties),
         "earliest_empty_customer": min(empties) if empties else None,
         "cashbox_pieces_per_day": stat("cashbox_pieces"),
+        "jams_per_day": stat("jams"),
+        "cash_customers_during_fault_per_day": stat("customers_during_fault"),
+        **timing(days),
+    }
+
+
+def timing(days: list[DayResult]) -> dict:
+    """Average seconds per customer, and the most customers a lane could
+    serve in an hour if people arrived back to back."""
+    cash_n = sum(d.cash_customers - d.forced_to_card for d in days) or 1
+    mixed_n = sum(d.forced_to_card for d in days)
+    card_n = sum(d.customers - d.cash_customers for d in days) or 1
+    total_t = sum(d.time_cash + d.time_card + d.time_mixed for d in days)
+    total_n = sum(d.customers for d in days) or 1
+    return {
+        "seconds_per_cash_customer": round(sum(d.time_cash for d in days) / cash_n, 1),
+        "seconds_per_card_customer": round(sum(d.time_card for d in days) / card_n, 1),
+        "seconds_per_cash_then_card_customer": round(sum(d.time_mixed for d in days) / mixed_n, 1) if mixed_n else None,
+        "seconds_per_customer": round(total_t / total_n, 1),
+        "max_customers_per_hour": round(3600 * total_n / total_t, 1),
     }
 
 
 async def main_async(args) -> dict:
     a = Assumptions(customers_per_day=args.customers, cash_share=args.cash_share,
-                    refill_every=args.refill_every)
+                    refill_every=args.refill_every, jam_per_payout=args.jam_rate)
     out = {"assumptions": asdict(a), "profiles": {}}
     for name in args.profiles:
         profile = PROFILES[name]
@@ -294,6 +360,8 @@ def main() -> None:
     p.add_argument("--cash-share", type=float, default=0.40)
     p.add_argument("--refill-every", type=int, default=0,
                    help="staff top up low recyclers every N customers (0 = never)")
+    p.add_argument("--jam-rate", type=float, default=0.0,
+                   help="chance that a cash sale's payout jams (0 = never)")
     p.add_argument("--profiles", nargs="+", default=list(PROFILES))
     p.add_argument("--out", type=Path)
     args = p.parse_args()

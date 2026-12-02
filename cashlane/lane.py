@@ -78,7 +78,9 @@ class LaneError(Exception):
 class Lane:
     def __init__(self, data_dir: Path, acceptor: CashAcceptor, dispenser: CashDispenser,
                  card: CardTerminal, lane_id: str = "Lane 1", profile: Profile | None = None,
-                 inventory: Inventory | None = None, printer: EscPosPrinter | None = None):
+                 inventory: Inventory | None = None, printer: EscPosPrinter | None = None,
+                 journal: bool = True):
+        self.journal_enabled = journal  # simulations switch it off for speed
         self.printer = printer
         self.printer_fault: str | None = None
         self.lane_id = lane_id
@@ -487,6 +489,8 @@ class Lane:
     # crash recovery
     def _journal(self) -> None:
         """Save the sale in progress so a power cut cannot lose it."""
+        if not self.journal_enabled:
+            return
         tmp = self._journal_path.with_suffix(".tmp")
         data = asdict(self.session)
         data["change_given"] = {str(k): v for k, v in data["change_given"].items()}
