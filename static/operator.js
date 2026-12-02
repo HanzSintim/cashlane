@@ -3,7 +3,18 @@ import { api, connect, esc, fmt, label, piece } from "./common.js";
 const $ = (id) => document.getElementById(id);
 const act = (path, body) => api(path, body ?? {}).catch((e) => (e.status === 401 ? askPin() : alert(e.message)));
 
+let feed = null;
+function startFeed() {
+  if (feed) feed.close();
+  feed = connect(render, (up) => $("link").classList.toggle("on", up), {
+    path: "/ws/staff",
+    token: sessionStorage.getItem("staffToken"),
+    onRefused: () => askPin(),
+  });
+}
+
 function askPin(msg = "") {
+  if (feed) { feed.close(); feed = null; }
   sessionStorage.removeItem("staffToken");
   $("signin").hidden = false;
   $("signinMsg").textContent = msg;
@@ -17,6 +28,7 @@ $("signinForm").onsubmit = async (e) => {
     const { token } = await api("/api/staff/login", { pin: $("pin").value });
     sessionStorage.setItem("staffToken", token);
     $("signin").hidden = true;
+    startFeed();
   } catch (err) {
     askPin(err.message);
   }
@@ -25,7 +37,7 @@ $("signout").onclick = async () => {
   await api("/api/staff/logout", {}).catch(() => 0);
   askPin();
 };
-api("/api/op/check").catch(() => askPin());
+api("/api/op/check").then(startFeed).catch(() => askPin());
 
 const STATE_NAMES = { scanning: "Customer scanning", cash: "Customer paying cash", card: "Card payment", dispensing: "Paying out", done: "Sale finished" };
 const ALERT_TEXT = {
@@ -80,4 +92,3 @@ function render(S) {
 $("float").onclick = () => act("/api/op/float");
 $("empty").onclick = () => confirm("Mark the cashbox as emptied?") && act("/api/op/empty-cashbox");
 $("clear").onclick = () => act("/api/op/clear-fault");
-connect(render, (up) => $("link").classList.toggle("on", up));

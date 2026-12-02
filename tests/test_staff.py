@@ -69,7 +69,21 @@ def test_staff_endpoints_need_a_token(monkeypatch):
         assert c.post("/api/staff/login", json={"pin": "000000"}).status_code == 401
         token = c.post("/api/staff/login", json={"pin": TEST_PIN}).json()["token"]
         assert c.post("/api/op/float", headers={"X-Staff-Token": token}).status_code == 200
-        # The customer side stays open.
-        assert c.post("/api/scan", json={"code": "B01"}).status_code == 200
+        # The customer side stays open, but shows only the sale.
+        r = c.post("/api/scan", json={"code": "B01"})
+        assert r.status_code == 200 and "inventory" not in r.json() and "events" not in r.json()
+        assert "inventory" not in c.get("/api/state").json()
+        assert "inventory" in c.get("/api/op/state", headers={"X-Staff-Token": token}).json()
+        # Live feeds: the customer one has no stock or takings ...
+        with c.websocket_connect("/ws") as ws:
+            assert set(ws.receive_json()) == {"lane", "session", "accepted_now", "message", "devices"}
+        # ... and the staff one refuses a bad token and accepts a good one.
+        with c.websocket_connect("/ws/staff") as ws:
+            ws.send_json({"token": "nope"})
+            assert ws.receive_json() == {"error": "unauthorised"}
+        with c.websocket_connect("/ws/staff") as ws:
+            ws.send_json({"token": token})
+            first = ws.receive_json()
+            assert "inventory" in first and "events" in first
     sys.modules.pop("cashlane.server", None)
     shutil.rmtree(tmp, ignore_errors=True)

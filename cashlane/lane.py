@@ -130,8 +130,9 @@ class Lane:
 
     # ------------------------------------------------------------------
     # live updates
-    def subscribe(self) -> asyncio.Queue:
+    def subscribe(self, staff: bool = False) -> asyncio.Queue:
         q: asyncio.Queue = asyncio.Queue(maxsize=50)
+        q.staff = staff  # type: ignore[attr-defined]
         self._listeners.add(q)
         return q
 
@@ -142,11 +143,20 @@ class Lane:
         self._journal()
         if not self._listeners:
             return
-        snap = self.snapshot()
+        full = self.snapshot()
+        public = self.customer_view(full)
         for q in list(self._listeners):
             if q.full():
                 q.get_nowait()
-            q.put_nowait(snap)
+            q.put_nowait(full if q.staff else public)
+
+    # What the customer screen may see: the sale in progress, never stock,
+    # takings, alerts or the activity log.
+    CUSTOMER_KEYS = ("lane", "session", "accepted_now", "message", "devices")
+
+    def customer_view(self, full: dict | None = None) -> dict:
+        full = full or self.snapshot()
+        return {k: full[k] for k in self.CUSTOMER_KEYS}
 
     # ------------------------------------------------------------------
     # the core rule

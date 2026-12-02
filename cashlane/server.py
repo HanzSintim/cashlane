@@ -115,7 +115,7 @@ async def run(coro):
         await coro
     except LaneError as e:
         raise HTTPException(409, {"en": str(e), "fr": fr(str(e))})
-    return lane.snapshot()
+    return lane.customer_view()
 
 
 NO_CACHE = {"Cache-Control": "no-cache"}
@@ -133,7 +133,7 @@ async def operator():
 
 @app.get("/api/state")
 async def state():
-    return lane.snapshot()
+    return lane.customer_view()
 
 
 @app.get("/api/catalog")
@@ -168,7 +168,7 @@ async def pay_card():
     if lane.session.state not in ("scanning", "cash") or lane.session.remaining == 0:
         raise HTTPException(409, {"en": "Nothing to pay by card", "fr": fr("Nothing to pay by card")})
     asyncio.create_task(go())
-    return lane.snapshot()
+    return lane.customer_view()
 
 
 @app.post("/api/pay/finish")
@@ -210,7 +210,7 @@ async def sim_jam(body: Flag):
     else:
         lane.dispenser.jam_next = body.on
     await lane.broadcast()
-    return lane.snapshot()
+    return lane.customer_view()
 
 
 @app.get("/api/sim/receipt")
@@ -229,7 +229,7 @@ async def sim_paper(body: Flag):
 async def sim_card(body: Flag):
     lane.card.mode = "approve" if body.on else "decline"
     await lane.broadcast()
-    return lane.snapshot()
+    return lane.customer_view()
 
 
 # staff -----------------------------------------------------------------
@@ -271,6 +271,11 @@ async def op_check():
     return {"ok": True}
 
 
+@op.get("/state")
+async def op_state():
+    return lane.snapshot()
+
+
 @op.post("/refill")
 async def op_refill(body: Refill):
     snap = await run(lane.refill(body.denom, body.count))
@@ -300,18 +305,40 @@ async def op_clear():
 app.include_router(op)
 
 
-@app.websocket("/ws")
-async def ws(socket: WebSocket):
-    await socket.accept()
-    q = lane.subscribe()
+async def _stream(socket: WebSocket, staff_feed: bool) -> None:
+    q = lane.subscribe(staff=staff_feed)
     try:
-        await socket.send_json(lane.snapshot())
+        await socket.send_json(lane.snapshot() if staff_feed else lane.customer_view())
         while True:
             await socket.send_json(await q.get())
     except (WebSocketDisconnect, RuntimeError):
         pass
     finally:
         lane.unsubscribe(q)
+
+
+@app.websocket("/ws")
+async def ws(socket: WebSocket):
+    """Customer feed: the sale in progress only."""
+    await socket.accept()
+    await _stream(socket, staff_feed=False)
+
+
+@app.websocket("/ws/staff")
+async def ws_staff(socket: WebSocket):
+    """Staff feed. The first message must be {"token": "..."}; it is not
+    put in the URL so it never ends up in logs or browser history."""
+    await socket.accept()
+    try:
+        hello = await asyncio.wait_for(socket.receive_json(), 5)
+    except (asyncio.TimeoutError, WebSocketDisconnect, ValueError):
+        await socket.close(code=4401)
+        return
+    if not staff.check(hello.get("token") if isinstance(hello, dict) else None):
+        await socket.send_json({"error": "unauthorised"})
+        await socket.close(code=4401)
+        return
+    await _stream(socket, staff_feed=True)
 
 
 if __name__ == "__main__":

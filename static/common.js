@@ -28,18 +28,28 @@ export async function api(path, body) {
 }
 
 // Live state over a WebSocket, reconnecting if the server restarts.
-export function connect(onState, onStatus) {
+// The staff feed (path "/ws/staff") sends the token as its first message.
+// onRefused is called if the server rejects it; no reconnect then.
+export function connect(onState, onStatus, { path = "/ws", token = null, onRefused = null } = {}) {
   let ws;
   const open = () => {
-    ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws");
-    ws.onopen = () => onStatus && onStatus(true);
-    ws.onmessage = (e) => onState(JSON.parse(e.data));
-    ws.onclose = () => {
+    ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + path);
+    ws.onopen = () => {
+      if (token) ws.send(JSON.stringify({ token }));
+      onStatus && onStatus(true);
+    };
+    ws.onmessage = (e) => {
+      const data = JSON.parse(e.data);
+      if (!data.error) onState(data);
+    };
+    ws.onclose = (e) => {
       onStatus && onStatus(false);
+      if (e.code === 4401) return onRefused && onRefused();
       setTimeout(open, 1000);
     };
   };
   open();
+  return { close: () => { ws.onclose = null; ws.close(); } };
 }
 
 // A note or coin drawn in its real colours.
