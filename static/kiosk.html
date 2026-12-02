@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CashLane · Self checkout</title>
+  <link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+  <header class="bar">
+    <div class="brand">Cash<span>Lane</span></div>
+    <div class="muted" id="lane">Lane 1</div>
+    <div class="grow"></div>
+    <span class="dot" id="link" title="Connection"></span>
+    <a href="/operator" target="_blank"><button>Staff screen</button></a>
+    <button id="simToggle">Hardware simulator</button>
+  </header>
+  <div class="kiosk with-sim" id="kiosk">
+    <main id="screen"></main>
+    <aside id="sim">
+      <h2>Hardware simulator</h2>
+      <p>Stands in for the note validator, coin validator, change hoppers and card reader until real parts are wired in.</p>
+      <h3>Insert a note</h3>
+      <div class="tray" id="simNotes"></div>
+      <h3>Insert a coin</h3>
+      <div class="tray" id="simCoins"></div>
+      <h3>Bad money</h3>
+      <div class="row"><button id="simFake">Insert a fake €20</button></div>
+      <h3>Faults</h3>
+      <div class="row"><button id="simJam">Jam the next payout</button></div>
+      <p id="simFault"></p>
+      <h3>Card reader</h3>
+      <div class="row"><button id="simCard">Next card: approve</button></div>
+      <h3>Scanner</h3>
+      <div class="tray" id="simScan"></div>
+    </aside>
+  </div>
+  <div id="toast"></div>
+  <script type="module" src="/static/kiosk.js"></script>
+</body>
+</html>
