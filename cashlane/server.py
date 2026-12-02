@@ -16,13 +16,15 @@ from pydantic import BaseModel
 
 from .devices import SimCardTerminal, SimCashAcceptor, SimDispenser
 from .lane import Lane, LaneError
+from .profiles import DEFAULT_PROFILE, PROFILES
 
 ROOT = Path(__file__).resolve().parent.parent
 STATIC = ROOT / "static"
 
 
 def build_lane(data_dir: Path) -> Lane:
-    return Lane(data_dir, SimCashAcceptor(), SimDispenser(), SimCardTerminal())
+    profile = PROFILES[os.environ.get("CASHLANE_PROFILE", DEFAULT_PROFILE)]
+    return Lane(data_dir, SimCashAcceptor(), SimDispenser(), SimCardTerminal(), profile=profile)
 
 
 lane: Lane = build_lane(Path(os.environ.get("CASHLANE_DATA", ROOT / "data")))

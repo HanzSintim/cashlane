@@ -24,6 +24,7 @@ from .change import make_change
 from .devices import CardTerminal, CashAcceptor, CashDispenser
 from .inventory import Inventory
 from .money import fmt, label, value
+from .profiles import Profile
 
 VOUCHER_PREFIX = "CL-"
 
@@ -39,6 +40,7 @@ class Session:
     vouchers_in: list[dict] = field(default_factory=list)
     change_due: int = 0
     change_given: dict[int, int] = field(default_factory=dict)
+    rounding_gift: int = 0  # cents paid above what was owed (round up policy)
     voucher_out: dict | None = None
     cancelled: bool = False
     started: float = field(default_factory=time.time)
@@ -70,11 +72,12 @@ class LaneError(Exception):
 
 class Lane:
     def __init__(self, data_dir: Path, acceptor: CashAcceptor, dispenser: CashDispenser,
-                 card: CardTerminal, lane_id: str = "Lane 1"):
+                 card: CardTerminal, lane_id: str = "Lane 1", profile: Profile | None = None):
         self.lane_id = lane_id
         self.data_dir = data_dir
         data_dir.mkdir(parents=True, exist_ok=True)
-        self.inventory = Inventory(data_dir / "inventory.json")
+        self.inventory = Inventory(data_dir / "inventory.json", profile)
+        self.profile = self.inventory.profile
         self.acceptor, self.dispenser, self.card = acceptor, dispenser, card
         acceptor.on_credit = self._on_credit
         acceptor.on_reject = self._on_reject
@@ -124,6 +127,8 @@ class Lane:
         self._listeners.discard(q)
 
     async def broadcast(self) -> None:
+        if not self._listeners:
+            return
         snap = self.snapshot()
         for q in list(self._listeners):
             if q.full():
@@ -144,7 +149,16 @@ class Lane:
             return True
         if self.dispenser.fault:
             return False  # cannot pay anything out until staff clear it
-        return make_change(denom - due, self.inventory.dispensable(), optimal=False) is not None
+        return self.plan_change(denom - due, optimal=False) is not None
+
+    def plan_change(self, amount: int, optimal: bool = True) -> tuple[dict[int, int], int] | None:
+        """Pieces to pay `amount`, plus any round up gift the policy allows."""
+        stock = self.inventory.dispensable()
+        for extra in range(self.profile.round_up_max + 1):
+            plan = make_change(amount + extra, stock, optimal=optimal)
+            if plan is not None:
+                return plan, extra
+        return None
 
     def accepted_now(self) -> list[dict]:
         return [{"denom": d, "ok": self.can_accept(d)} for d in sorted(self.acceptor.accepted, reverse=True)]
@@ -327,10 +341,13 @@ class Lane:
     async def _pay_out(self, amount: int) -> int:
         """Dispense `amount` from the recyclers. Returns what could not be paid."""
         s = self.session
-        plan = make_change(amount, self.inventory.dispensable())
-        if plan is None:
+        planned = self.plan_change(amount)
+        if planned is None:
             self._log(f"Could not make {fmt(amount)} from stock", "error")
             return amount
+        plan, extra = planned
+        if extra:
+            self._log(f"Rounded change up by {extra}c (no exact coins)")
         # Take it off the books before paying: if the machine dies halfway,
         # nothing is counted twice.
         self.inventory.withdraw(plan)
@@ -338,13 +355,13 @@ class Lane:
         undelivered = {d: n - given.get(d, 0) for d, n in plan.items() if n - given.get(d, 0) > 0}
         if undelivered:
             # Pieces that never left the hopper are still inside it.
-            for d, n in undelivered.items():
-                self.inventory.stock[d] += n
-            self.inventory.save()
+            self.inventory.put_back(undelivered)
             self._log(f"Dispenser fault: {self.dispenser.fault}", "error")
         for d, n in given.items():
             s.change_given[d] = s.change_given.get(d, 0) + n
-        return amount - value(given)
+        paid = value(given)
+        s.rounding_gift += max(0, paid - amount)
+        return max(0, amount - paid)
 
     async def cancel(self) -> None:
         async with self._lock:
@@ -387,9 +404,12 @@ class Lane:
             "card_ref": s.card_ref, "vouchers_in": s.vouchers_in,
             "change_due": s.change_due, "change_given": {str(k): v for k, v in s.change_given.items()},
             "voucher_out": s.voucher_out["code"] if s.voucher_out else None,
+            "rounding_gift": s.rounding_gift,
         }
+        self.today()  # make sure today's totals are loaded before adding to them
         with self._tx_path.open("a", encoding="utf-8") as f:
             f.write(json.dumps(tx) + "\n")
+        self._count_tx(tx)
 
     # ------------------------------------------------------------------
     # staff
@@ -424,22 +444,28 @@ class Lane:
         await self.broadcast()
 
     def today(self) -> dict:
-        start = time.mktime(time.localtime()[:3] + (0, 0, 0, 0, 0, -1))
-        sales = cash = card = cancelled = 0
-        count = 0
-        if self._tx_path.exists():
-            for line in self._tx_path.read_text(encoding="utf-8").splitlines():
-                tx = json.loads(line)
-                if tx["ts"] < start:
-                    continue
-                if tx["cancelled"]:
-                    cancelled += 1
-                    continue
-                count += 1
-                sales += tx["total"]
-                card += tx["card_paid"]
-                cash += sum(tx["cash_in"]) - sum(int(d) * n for d, n in tx["change_given"].items())
-        return {"count": count, "sales": sales, "cash": cash, "card": card, "cancelled": cancelled}
+        """Today's totals, kept in memory; read from the log once per day."""
+        day = time.strftime("%Y-%m-%d")
+        if getattr(self, "_today_day", None) != day:
+            self._today_day = day
+            self._today = {"count": 0, "sales": 0, "cash": 0, "card": 0, "cancelled": 0}
+            start = time.mktime(time.localtime()[:3] + (0, 0, 0, 0, 0, -1))
+            if self._tx_path.exists():
+                for line in self._tx_path.read_text(encoding="utf-8").splitlines():
+                    tx = json.loads(line)
+                    if tx["ts"] >= start:
+                        self._count_tx(tx)
+        return dict(self._today)
+
+    def _count_tx(self, tx: dict) -> None:
+        t = self._today
+        if tx["cancelled"]:
+            t["cancelled"] += 1
+            return
+        t["count"] += 1
+        t["sales"] += tx["total"]
+        t["card"] += tx["card_paid"]
+        t["cash"] += sum(tx["cash_in"]) - sum(int(d) * n for d, n in tx["change_given"].items())
 
     # ------------------------------------------------------------------
     def snapshot(self) -> dict:
@@ -455,7 +481,7 @@ class Lane:
                 "vouchers_in": s.vouchers_in, "paid": s.paid, "remaining": s.remaining,
                 "change_due": s.change_due,
                 "change_given": [{"denom": d, "count": n} for d, n in sorted(s.change_given.items(), reverse=True)],
-                "voucher_out": s.voucher_out, "cancelled": s.cancelled,
+                "voucher_out": s.voucher_out, "cancelled": s.cancelled, "rounding_gift": s.rounding_gift,
             },
             "accepted_now": self.accepted_now() if s.state == "cash" else [],
             "message": self.message,

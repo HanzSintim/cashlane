@@ -1,52 +1,52 @@
 """What cash is inside the machine.
 
 Two places, like a real cash recycler:
-- recyclers: one hopper per coin and one drum per small note. Money here
-  can be paid back out as change.
-- cashbox: large notes, and anything that arrives when a recycler is
-  full. Locked away; only staff can take it out. Never used for change.
+- recyclers: hoppers (and a note recycler, if the build has one). Money
+  here can be paid back out as change.
+- cashbox: everything else, and anything that arrives when a recycler
+  is full. Locked away; only staff can take it out. Never used for change.
+
+Which pieces are recyclable depends on the hardware profile.
 """
 
 import json
 from pathlib import Path
 
-from .money import COINS, value
+from .money import value
+from .profiles import DEFAULT_PROFILE, PROFILES, Profile
 
-# Notes the recycler can pay back out. €50 and up go to the cashbox.
-RECYCLED_NOTES = (2000, 1000, 500)
-RECYCLABLE = RECYCLED_NOTES + COINS
-
-DEFAULT_CAPACITY = {d: 60 for d in RECYCLED_NOTES} | {d: 200 for d in COINS}
-# The float a cashier would load in the morning.
-STANDARD_FLOAT = {
-    2000: 10, 1000: 15, 500: 20,
-    200: 40, 100: 50, 50: 50, 20: 60, 10: 60, 5: 60, 2: 60, 1: 60,
-}
-LOW_THRESHOLD = {d: 5 for d in RECYCLED_NOTES} | {d: 15 for d in COINS}
-CASHBOX_CAPACITY = 300  # pieces
+CASHBOX_CAPACITY = 1000  # pieces
 
 
 class Inventory:
-    def __init__(self, path: Path | None = None):
+    def __init__(self, path: Path | None = None, profile: Profile | None = None):
+        self.profile = profile or PROFILES[DEFAULT_PROFILE]
         self.path = path
-        self.stock: dict[int, int] = {d: 0 for d in RECYCLABLE}
-        self.capacity = dict(DEFAULT_CAPACITY)
+        self.recyclable = self.profile.recyclable
+        self.capacity = dict(self.profile.capacity)
+        self.stock: dict[int, int] = {d: 0 for d in self.recyclable}
         self.cashbox: dict[int, int] = {}
         if path and path.exists():
             self._load()
         else:
-            self.stock.update(STANDARD_FLOAT)
+            self.stock.update(self.profile.float)
             self.save()
 
     # --- persistence -------------------------------------------------
     def _load(self) -> None:
         data = json.loads(self.path.read_text())
-        self.stock.update({int(k): v for k, v in data["stock"].items()})
+        if data.get("profile", DEFAULT_PROFILE) != self.profile.name:
+            # Different hardware: start again from that profile's float.
+            self.stock.update(self.profile.float)
+            self.save()
+            return
+        self.stock.update({int(k): v for k, v in data["stock"].items() if int(k) in self.stock})
         self.cashbox = {int(k): v for k, v in data.get("cashbox", {}).items()}
 
     def save(self) -> None:
         if self.path:
             self.path.write_text(json.dumps({
+                "profile": self.profile.name,
                 "stock": {str(k): v for k, v in self.stock.items()},
                 "cashbox": {str(k): v for k, v in self.cashbox.items()},
             }, indent=1))
@@ -71,6 +71,12 @@ class Inventory:
             self.stock[d] -= n
         self.save()
 
+    def put_back(self, pieces: dict[int, int]) -> None:
+        """Pieces planned for payout that never left the device."""
+        for d, n in pieces.items():
+            self.stock[d] += n
+        self.save()
+
     def dispensable(self) -> dict[int, int]:
         return {d: n for d, n in self.stock.items() if n > 0}
 
@@ -83,7 +89,7 @@ class Inventory:
         return added
 
     def load_standard_float(self) -> None:
-        for d, n in STANDARD_FLOAT.items():
+        for d, n in self.profile.float.items():
             self.stock[d] = max(self.stock[d], n)
         self.save()
 
@@ -99,11 +105,11 @@ class Inventory:
 
     def alerts(self) -> list[dict]:
         out = []
-        for d in RECYCLABLE:
+        for d in self.recyclable:
             n, cap = self.stock[d], self.capacity[d]
             if n == 0:
                 out.append({"level": "error", "denom": d, "kind": "empty"})
-            elif n < LOW_THRESHOLD[d]:
+            elif n < self.profile.low[d]:
                 out.append({"level": "warn", "denom": d, "kind": "low"})
             elif n >= cap:
                 out.append({"level": "warn", "denom": d, "kind": "full"})
@@ -113,10 +119,12 @@ class Inventory:
 
     def snapshot(self) -> dict:
         return {
+            "profile": {"name": self.profile.name, "title": self.profile.title,
+                        "round_up_max": self.profile.round_up_max},
             "recyclers": [
                 {"denom": d, "count": self.stock[d], "capacity": self.capacity[d],
-                 "low": LOW_THRESHOLD[d]}
-                for d in RECYCLABLE
+                 "low": self.profile.low[d]}
+                for d in self.recyclable
             ],
             "cashbox": [{"denom": d, "count": n} for d, n in sorted(self.cashbox.items(), reverse=True)],
             "cashbox_pieces": self.cashbox_pieces(),
