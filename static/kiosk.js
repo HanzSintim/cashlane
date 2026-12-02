@@ -206,6 +206,11 @@ let sessionId = null;
 function showLangButton() {
   $("langToggle").textContent = t("switchTo");
   document.documentElement.lang = getLang();
+  document.title = getLang() === "fr" ? "CashLane · Caisse automatique" : "CashLane · Self checkout";
+  document.querySelectorAll("[data-t]").forEach((el) => (el.textContent = t(el.dataset.t)));
+  if (catalog.length) buildScanChips();
+  if (S) renderSim();
+  if ($("simPaper").dataset.paper) showPaper($("simPaper").dataset.paper === "1");
 }
 $("langToggle").onclick = () => {
   setLang(getLang() === "fr" ? "en" : "fr");
@@ -219,7 +224,7 @@ function buildSim() {
   const notes = [20000, 10000, 5000, 2000, 1000, 500];
   const coins = [200, 100, 50, 20, 10, 5, 2, 1];
   const tray = (el, list) => {
-    el.innerHTML = list.map((d) => `<button data-d="${d}" title="Insert ${label(d)}">${piece(d)}</button>`).join("");
+    el.innerHTML = list.map((d) => `<button data-d="${d}" title="${t("simInsert", label(d))}">${piece(d)}</button>`).join("");
     el.querySelectorAll("button").forEach((b) => (b.onclick = () => act("/api/sim/insert", { denom: Number(b.dataset.d) })));
   };
   tray($("simNotes"), notes);
@@ -232,15 +237,19 @@ function buildSim() {
     showPaper(r.paper);
   };
   api("/api/sim/receipt").then((r) => showPaper(r.paper));
-  const scan = catalog.filter((p) => p.barcode).slice(0, 8);
-  $("simScan").innerHTML = scan.map((p) => `<button class="sim-chip" data-b="${p.barcode}">${esc(p.name)}</button>`).join("");
-  $("simScan").querySelectorAll("button").forEach((b) => (b.onclick = () => act("/api/scan", { code: b.dataset.b })));
+  buildScanChips();
   $("simToggle").onclick = () => $("kiosk").classList.toggle("with-sim");
+}
+
+function buildScanChips() {
+  const scan = catalog.filter((p) => p.barcode).slice(0, 8);
+  $("simScan").innerHTML = scan.map((p) => `<button class="sim-chip" data-b="${p.barcode}">${esc(itemName(p))}</button>`).join("");
+  $("simScan").querySelectorAll("button").forEach((b) => (b.onclick = () => act("/api/scan", { code: b.dataset.b })));
 }
 
 function showPaper(on) {
   $("simPaper").dataset.paper = on ? "1" : "0";
-  $("simPaper").textContent = on ? "Paper: loaded" : "Paper: out";
+  $("simPaper").textContent = on ? t("simPaperOn") : t("simPaperOff");
   $("simPaper").classList.toggle("on", !on);
 }
 
@@ -257,10 +266,10 @@ function renderSim() {
   if (S.session.state === "done") setTimeout(refreshReceipt, 300);
   const d = S.devices;
   $("simJam").classList.toggle("on", d.dispenser_jam_next);
-  $("simJam").textContent = d.dispenser_jam_next ? "Next payout will jam" : "Jam the next payout";
-  $("simFault").textContent = d.dispenser_fault ? `Fault: ${d.dispenser_fault}. Clear it on the staff screen.` : "";
+  $("simJam").textContent = d.dispenser_jam_next ? t("simJamOn") : t("simJam");
+  $("simFault").textContent = d.dispenser_fault ? t("simFault", pick(d.dispenser_fault, d.dispenser_fault_fr)) : "";
   $("simCard").classList.toggle("on", d.card_mode !== "approve");
-  $("simCard").textContent = d.card_mode === "approve" ? "Next card: approve" : "Next card: decline";
+  $("simCard").textContent = d.card_mode === "approve" ? t("simCardOk") : t("simCardNo");
 }
 
 // ---------------------------------------------------------------- start
@@ -275,6 +284,6 @@ connect((state) => {
   }
   sessionId = state.session.id;
   S = state;
-  $("lane").textContent = state.lane;
+  $("lane").textContent = getLang() === "fr" ? state.lane.replace(/^Lane /, "Caisse ") : state.lane;
   render();
 }, (up) => $("link").classList.toggle("on", up));

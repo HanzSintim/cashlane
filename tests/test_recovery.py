@@ -34,8 +34,14 @@ def make(tmp_path, card=None, dispenser=None):
                 card or SimCardTerminal(speed=0))
 
 
-async def cut_power(coro):
+async def cut_power(coro, until=None, timeout=2.0):
+    """Start `coro`, wait until the sale reaches the point we want to cut
+    at (not a fixed delay, which is flaky on a busy machine), then cut."""
     task = asyncio.create_task(coro)
+    loop = asyncio.get_running_loop()
+    end = loop.time() + timeout
+    while until is not None and not until() and loop.time() < end:
+        await asyncio.sleep(0.005)
     await asyncio.sleep(0.02)
     task.cancel()
 
@@ -62,7 +68,7 @@ def test_card_cut_warns_staff_and_does_not_charge_again_silently(tmp_path):
     async def go():
         lane = make(tmp_path, card=Hang())
         await lane.scan(OIL)
-        await cut_power(lane.pay_card())
+        await cut_power(lane.pay_card(), until=lambda: lane.session.state == "card")
         lane2 = make(tmp_path)
         await lane2.recover()
         assert lane2.session.state == "scanning" and lane2.session.card_paid == 0
@@ -77,7 +83,8 @@ def test_cut_during_payout_gives_voucher_and_records_sale(tmp_path):
         lane = make(tmp_path, dispenser=Hang())
         await lane.scan(OIL)
         await lane.pay_cash()
-        await cut_power(lane.acceptor.insert(2000))     # 12.01 change, payout hangs
+        await cut_power(lane.acceptor.insert(2000),      # 12.01 change, payout hangs
+                        until=lambda: lane.session.state == "dispensing")
         lane2 = make(tmp_path)
         await lane2.recover()
         s = lane2.session

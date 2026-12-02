@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>CashLane · Self checkout</title>
-  <link rel="stylesheet" href="/static/app.css?v=4">
+  <title>CashLane · Caisse automatique</title>
+  <link rel="stylesheet" href="/static/app.css?v=5">
 </head>
 <body>
   <header class="bar">
@@ -13,33 +13,33 @@
     <div class="grow"></div>
     <span class="dot" id="link" title="Connection"></span>
     <button id="langToggle">English</button>
-    <a href="/operator" target="_blank"><button>Staff screen</button></a>
-    <button id="simToggle">Hardware simulator</button>
+    <a href="/operator" target="_blank"><button data-t="staffScreen">Écran du personnel</button></a>
+    <button id="simToggle" data-t="simToggle">Simulateur matériel</button>
   </header>
   <div class="kiosk with-sim" id="kiosk">
     <main id="screen"></main>
     <aside id="sim">
-      <h2>Hardware simulator</h2>
-      <p>Stands in for the note validator, coin validator, change hoppers and card reader until real parts are wired in.</p>
-      <h3>Insert a note</h3>
+      <h2 data-t="simTitle">Simulateur matériel</h2>
+      <p data-t="simIntro"></p>
+      <h3 data-t="simNotes"></h3>
       <div class="tray" id="simNotes"></div>
-      <h3>Insert a coin</h3>
+      <h3 data-t="simCoins"></h3>
       <div class="tray" id="simCoins"></div>
-      <h3>Bad money</h3>
-      <div class="row"><button id="simFake">Insert a fake €20</button></div>
-      <h3>Faults</h3>
-      <div class="row"><button id="simJam">Jam the next payout</button></div>
+      <h3 data-t="simBad"></h3>
+      <div class="row"><button id="simFake" data-t="simFake"></button></div>
+      <h3 data-t="simFaults"></h3>
+      <div class="row"><button id="simJam"></button></div>
       <p id="simFault"></p>
-      <h3>Card reader</h3>
-      <div class="row"><button id="simCard">Next card: approve</button></div>
-      <h3>Receipt printer</h3>
-      <div class="row"><button id="simPaper">Paper: loaded</button></div>
+      <h3 data-t="simCard"></h3>
+      <div class="row"><button id="simCard"></button></div>
+      <h3 data-t="simPrinter"></h3>
+      <div class="row"><button id="simPaper"></button></div>
       <pre id="simReceipt" class="paper-roll"></pre>
-      <h3>Scanner</h3>
+      <h3 data-t="simScanner"></h3>
       <div class="tray" id="simScan"></div>
     </aside>
   </div>
   <div id="toast"></div>
-  <script type="module" src="/static/kiosk.js?v=4"></script>
+  <script type="module" src="/static/kiosk.js?v=5"></script>
 </body>
 </html>

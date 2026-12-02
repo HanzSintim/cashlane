@@ -26,11 +26,18 @@ from .change import make_change
 from .devices import CardTerminal, CashAcceptor, CashDispenser
 from .i18n import fr, fr_staff
 from .inventory import Inventory
-from .money import fmt, label, value
+from .money import fmt, fmt_fr, label, value
 from .printer import EscPosPrinter, sale_receipt
 from .profiles import Profile
 
 VOUCHER_PREFIX = "CL-"
+WHY_FR = {
+    "change could not be paid": "monnaie non rendue",
+    "refund could not be paid": "remboursement non rendu",
+    "voucher larger than basket": "bon supérieur au panier",
+    "power lost during payout": "coupure pendant le rendu",
+    "cash arrived outside payment": "espèces reçues hors paiement",
+}
 
 
 @dataclass
@@ -119,8 +126,9 @@ class Lane:
     def _new_id() -> str:
         return time.strftime("%Y%m%d-%H%M%S") + "-" + secrets.token_hex(2)
 
-    def _log(self, text: str, level: str = "info") -> None:
-        self.events.append({"ts": time.time(), "text": text, "level": level})
+    def _log(self, text: str, level: str = "info", fr: str | None = None) -> None:
+        """Activity line for the staff screen, in English and French."""
+        self.events.append({"ts": time.time(), "text": text, "text_fr": fr or fr_staff(text), "level": level})
         del self.events[:-80]
 
     def _say(self, text: str, level: str = "info") -> None:
@@ -204,7 +212,7 @@ class Lane:
                 product = self._by_code.get(code)
                 if not product:
                     self._say(f"Unknown item ({code}). Please ask for help.", "error")
-                    self._log(f"Unknown barcode {code}", "warn")
+                    self._log(f"Unknown barcode {code}", "warn", fr=f"Code-barres inconnu {code}")
                 else:
                     for item in self.session.items:
                         if item["code"] == code:
@@ -242,7 +250,8 @@ class Lane:
         v = {"code": code, "amount": amount, "why": why, "used": False, "issued": time.time()}
         self.vouchers[code] = v
         self._vouchers_path.write_text(json.dumps(self.vouchers, indent=1))
-        self._log(f"Voucher {code} issued for {fmt(amount)} ({why})", "warn")
+        self._log(f"Voucher {code} issued for {fmt(amount)} ({why})", "warn",
+                  fr=f"Bon {code} émis pour {fmt_fr(amount)} ({WHY_FR.get(why, why)})")
         return v
 
     # ------------------------------------------------------------------
@@ -258,7 +267,8 @@ class Lane:
             self.message = None
             await self._refresh_allowed()
             await self.acceptor.enable()
-            self._log(f"Cash payment started, {fmt(self.session.remaining)} due")
+            self._log(f"Cash payment started, {fmt(self.session.remaining)} due",
+                      fr=f"Paiement en espèces commencé, {fmt_fr(self.session.remaining)} à payer")
         await self.broadcast()
 
     async def pay_card(self) -> None:
@@ -272,7 +282,7 @@ class Lane:
             s.state = "card"
             self.message = None
             amount = s.remaining
-            self._log(f"Card payment of {fmt(amount)} started")
+            self._log(f"Card payment of {fmt(amount)} started", fr=f"Paiement par carte de {fmt_fr(amount)} commencé")
         await self.broadcast()
 
         ok, ref = await self.card.charge(amount)
@@ -281,12 +291,12 @@ class Lane:
             if ok:
                 s.card_paid += amount
                 s.card_ref = ref
-                self._log(f"Card approved {fmt(amount)} ({ref})", "ok")
+                self._log(f"Card approved {fmt(amount)} ({ref})", "ok", fr=f"Carte acceptée {fmt_fr(amount)} ({ref})")
                 await self._finish()
             else:
                 s.state = came_from
                 self._say(f"{ref}. Try again, or use another way to pay.", "error")
-                self._log(f"Card declined for {fmt(amount)}", "warn")
+                self._log(f"Card declined for {fmt(amount)}", "warn", fr=f"Carte refusée pour {fmt_fr(amount)}")
                 if came_from == "cash":
                     await self._refresh_allowed()
                     await self.acceptor.enable()
@@ -323,7 +333,8 @@ class Lane:
                 where = self.inventory.deposit(denom)
                 s.cash_in.append(denom)
                 self.message = None
-                self._log(f"Took {label(denom)} into {where}")
+                self._log(f"Took {label(denom)} into {where}",
+                          fr=f"{label(denom)} accepté, rangé dans {'le monnayeur' if where == 'recycler' else 'le coffre'}")
                 if s.remaining == 0:
                     await self._finish()
                 else:
@@ -332,7 +343,8 @@ class Lane:
 
     async def _on_reject(self, denom: int | None, reason: str) -> None:
         self._say(reason, "warn")
-        self._log(f"Returned {label(denom) if denom else 'unknown piece'}: {reason}", "warn")
+        self._log(f"Returned {label(denom) if denom else 'unknown piece'}: {reason}", "warn",
+                  fr=f"Rendu {label(denom) if denom else 'pièce inconnue'} : {fr(reason)}")
         await self.broadcast()
 
     async def _finish(self) -> None:
@@ -363,7 +375,7 @@ class Lane:
 
         s.state = "done"
         self._record()
-        self._log(f"Sale {s.id} done: {fmt(s.total)}", "ok")
+        self._log(f"Sale {s.id} done: {fmt(s.total)}", "ok", fr=f"Vente {s.id} terminée : {fmt_fr(s.total)}")
         await self._print_receipt()
 
     async def _print_receipt(self) -> None:
@@ -384,11 +396,13 @@ class Lane:
         s = self.session
         planned = self.plan_change(amount)
         if planned is None:
-            self._log(f"Could not make {fmt(amount)} from stock", "error")
+            self._log(f"Could not make {fmt(amount)} from stock", "error",
+                      fr=f"Impossible de rendre {fmt_fr(amount)} avec le stock")
             return amount
         plan, extra = planned
         if extra:
-            self._log(f"Rounded change up by {extra}c (no exact coins)")
+            self._log(f"Rounded change up by {extra}c (no exact coins)",
+                      fr=f"Monnaie arrondie de {extra}c en faveur du client (pas de pièces exactes)")
         # Take it off the books before paying: if the machine dies halfway,
         # nothing is counted twice.
         self.inventory.withdraw(plan)
@@ -397,7 +411,8 @@ class Lane:
         if undelivered:
             # Pieces that never left the hopper are still inside it.
             self.inventory.put_back(undelivered)
-            self._log(f"Dispenser fault: {self.dispenser.fault}", "error")
+            self._log(f"Dispenser fault: {self.dispenser.fault}", "error",
+                      fr=f"Panne du rendu : {fr_staff(self.dispenser.fault)}")
         for d, n in given.items():
             s.change_given[d] = s.change_given.get(d, 0) + n
         paid = value(given)
@@ -410,7 +425,7 @@ class Lane:
             if s.state == "scanning":
                 if s.vouchers_in or s.items:
                     s.items, s.vouchers_in = [], []
-                    self._log("Basket cleared")
+                    self._log("Basket cleared", fr="Panier vidé")
                     self.message = None
             elif s.state == "cash":
                 await self.acceptor.disable()
@@ -425,7 +440,8 @@ class Lane:
                         s.voucher_out = self._issue_voucher(short, "refund could not be paid")
                 s.state = "done"
                 self._record()
-                self._log(f"Sale {s.id} cancelled, {fmt(refund)} refunded", "warn")
+                self._log(f"Sale {s.id} cancelled, {fmt(refund)} refunded", "warn",
+                          fr=f"Vente {s.id} annulée, {fmt_fr(refund)} remboursés")
                 await self._print_receipt()
             else:
                 raise LaneError(f"Cannot cancel while {s.state}")
@@ -466,7 +482,7 @@ class Lane:
     async def refill(self, denom: int, count: int) -> None:
         async with self._lock:
             added = self.inventory.refill(denom, count)
-            self._log(f"Staff added {added} x {label(denom)}")
+            self._log(f"Staff added {added} x {label(denom)}", fr=f"Le personnel a ajouté {added} x {label(denom)}")
             if self.session.state == "cash":
                 await self._refresh_allowed()
         await self.broadcast()
@@ -474,7 +490,7 @@ class Lane:
     async def load_float(self) -> None:
         async with self._lock:
             self.inventory.load_standard_float()
-            self._log("Staff loaded the standard float")
+            self._log("Staff loaded the standard float", fr="Le personnel a remis le fonds standard")
             if self.session.state == "cash":
                 await self._refresh_allowed()
         await self.broadcast()
@@ -482,7 +498,7 @@ class Lane:
     async def empty_cashbox(self) -> None:
         async with self._lock:
             taken = self.inventory.empty_cashbox()
-            self._log(f"Staff emptied the cashbox: {fmt(taken)}")
+            self._log(f"Staff emptied the cashbox: {fmt(taken)}", fr=f"Le personnel a vidé le coffre : {fmt_fr(taken)}")
         await self.broadcast()
 
     # ------------------------------------------------------------------
@@ -507,17 +523,19 @@ class Lane:
             old = Session(**data)
         except (ValueError, TypeError, KeyError):
             return None
-        what = None
+        what = what_fr = None
         async with self._lock:
             if old.state == "scanning" and (old.items or old.vouchers_in):
                 self.session = old
                 what = f"Restored basket of sale {old.id}"
+                what_fr = f"Panier de la vente {old.id} restauré"
             elif old.state == "cash":
                 self.session = old
                 await self._refresh_allowed()
                 await self.acceptor.enable()
                 self._say("Sorry for the wait. Your payment is still here: carry on.", "info")
                 what = f"Resumed cash payment of sale {old.id} ({fmt(old.cash_total)} already in)"
+                what_fr = f"Paiement en espèces de la vente {old.id} repris ({fmt_fr(old.cash_total)} déjà insérés)"
             elif old.state == "card":
                 # The card may or may not have been charged: staff must look.
                 old.state = "cash" if old.cash_in else "scanning"
@@ -541,7 +559,7 @@ class Lane:
                                        "Count the hoppers and correct the levels.")
                 what = self.recovery_alert
             if what:
-                self._log(what, "warn" if old.state != "done" else "error")
+                self._log(what, "warn" if old.state != "done" else "error", fr=what_fr)
         await self.broadcast()
         return what
 
@@ -549,7 +567,7 @@ class Lane:
         async with self._lock:
             self.recovery_alert = None
             await self.dispenser.clear_fault()
-            self._log("Staff cleared the dispenser fault")
+            self._log("Staff cleared the dispenser fault", fr="Le personnel a marqué les pannes comme traitées")
             if self.session.state == "cash":
                 await self._refresh_allowed()
         await self.broadcast()
@@ -616,6 +634,7 @@ class Lane:
             "devices": {
                 "acceptor_enabled": self.acceptor.enabled,
                 "dispenser_fault": self.dispenser.fault,
+                "dispenser_fault_fr": fr_staff(self.dispenser.fault) if self.dispenser.fault else None,
                 "dispenser_jam_next": getattr(self.dispenser, "jam_next", False),
                 "card_mode": getattr(self.card, "mode", None),
             },

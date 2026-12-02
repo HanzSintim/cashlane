@@ -15,6 +15,13 @@ def fmt(cents: int) -> str:
     return f"{sign}€{cents // 100}.{cents % 100:02d}"
 
 
+def fmt_fr(cents: int) -> str:
+    """French style: '7,99 €'."""
+    sign = "-" if cents < 0 else ""
+    cents = abs(cents)
+    return f"{sign}{cents // 100},{cents % 100:02d} €"
+
+
 def label(denom: int) -> str:
     """Short name for a note or coin: '€20', '€2', '50c'."""
     if denom >= 100 and denom % 100 == 0:

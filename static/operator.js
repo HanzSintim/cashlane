@@ -15,7 +15,11 @@ const T = {
     sales: (n) => `${n} vente${n > 1 ? "s" : ""}`, allGood: "Tout va bien.", boxEmpty: "Vide.",
     boxPieces: (n, c) => `${n} pièces sur ${c}`,
     logOk: (n) => `Journal des ventes intact : ${n} enregistrements scellés.`,
-    logBad: (w) => `Journal des ventes rompu : ${w}.`,
+    logBad: (w) => `Journal des ventes rompu : ${({
+      "record changed after it was written": "enregistrement modifié après écriture",
+      "chain broken (record removed or reordered)": "chaîne rompue (enregistrement supprimé ou déplacé)",
+      "not valid JSON": "ligne illisible",
+    })[w] || w}.`,
     confirmEmpty: "Confirmer que le coffre a été vidé ?",
     states: { scanning: "Client en train de scanner", cash: "Client paie en espèces", card: "Paiement par carte", dispensing: "Rendu de monnaie", done: "Vente terminée" },
     empty: (d) => `${d} est vide. La caisse refuse les billets qui demanderaient ces pièces en monnaie.`,
@@ -53,6 +57,8 @@ function applyLang() {
   document.documentElement.lang = lang;
   document.querySelectorAll("[data-t]").forEach((el) => (el.textContent = t(el.dataset.t)));
   $("langToggle").textContent = t("switchTo");
+  $("pin").placeholder = lang === "fr" ? "Code PIN" : "PIN";
+  document.title = lang === "fr" ? "CashLane · Personnel" : "CashLane · Staff";
   if (last) render(last);
 }
 $("langToggle").onclick = () => {
@@ -62,7 +68,8 @@ $("langToggle").onclick = () => {
 };
 
 // ------------------------------------------------------------ sign in and feed
-const act = (path, body) => api(path, body ?? {}).catch((e) => (e.status === 401 ? askPin() : alert(e.message)));
+const errText = (e) => (lang === "fr" && e.fr ? e.fr : e.message);
+const act = (path, body) => api(path, body ?? {}).catch((e) => (e.status === 401 ? askPin() : alert(errText(e))));
 
 let feed = null;
 function startFeed() {
@@ -91,7 +98,7 @@ $("signinForm").onsubmit = async (e) => {
     $("signin").hidden = true;
     startFeed();
   } catch (err) {
-    askPin(err.message);
+    askPin(errText(err));
   }
 };
 $("signout").onclick = async () => {
@@ -102,7 +109,7 @@ $("signout").onclick = async () => {
 // ------------------------------------------------------------ screen
 function render(S) {
   last = S;
-  $("lane").textContent = S.lane;
+  $("lane").textContent = lang === "fr" ? S.lane.replace(/^Lane /, "Caisse ") : S.lane;
   $("laneState").textContent = t("states")[S.session.state] || S.session.state;
   const inv = S.inventory;
   $("sSales").textContent = `${fmt(S.today.sales)} · ${t("sales", S.today.count)}`;
@@ -138,7 +145,7 @@ function render(S) {
        <p class="muted">${t("boxPieces", inv.cashbox_pieces, inv.cashbox_capacity)}</p>`
     : `<p class="muted">${t("boxEmpty")}</p>`;
 
-  $("log").innerHTML = S.events.map((e) => `<li><time>${new Date(e.ts * 1000).toLocaleTimeString()}</time><span class="${e.level}">${esc(e.text)}</span></li>`).join("");
+  $("log").innerHTML = S.events.map((e) => `<li><time>${new Date(e.ts * 1000).toLocaleTimeString()}</time><span class="${e.level}">${esc(lang === "fr" && e.text_fr ? e.text_fr : e.text)}</span></li>`).join("");
   $("clear").disabled = !S.alerts.some((a) => a.kind === "fault");
   $("logStatus").textContent = S.log.ok ? t("logOk", S.log.records) : t("logBad", S.log.why);
 }

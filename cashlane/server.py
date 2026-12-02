@@ -248,7 +248,7 @@ staff = StaffAuth(DATA / "staff.json")
 
 def require_staff(x_staff_token: str | None = Header(default=None)) -> None:
     if not staff.check(x_staff_token):
-        raise HTTPException(401, "Staff sign in needed")
+        raise HTTPException(401, {"en": "Staff sign in needed", "fr": "Connexion du personnel nécessaire"})
 
 
 class Pin(BaseModel):
@@ -260,9 +260,10 @@ async def staff_login(body: Pin):
     token = staff.login(body.pin)
     if not token:
         wait = staff.locked_seconds
-        raise HTTPException(429 if wait else 401,
-                            f"Too many tries. Wait {wait} s." if wait else "Wrong PIN")
-    lane._log("Staff signed in")
+        detail = ({"en": f"Too many tries. Wait {wait} s.", "fr": f"Trop d'essais. Attendez {wait} s."}
+                  if wait else {"en": "Wrong PIN", "fr": "Code PIN incorrect"})
+        raise HTTPException(429 if wait else 401, detail)
+    lane._log("Staff signed in", fr="Personnel connecté")
     return {"token": token}
 
 

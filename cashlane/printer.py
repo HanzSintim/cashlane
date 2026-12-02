@@ -90,6 +90,8 @@ def sale_receipt(s, lane_id: str, lang: str = "fr") -> bytes:
     m = lambda c: money_text(c, lang)  # noqa: E731
     name = lambda i: i.get("name_fr", i["name"]) if lang == "fr" else i["name"]  # noqa: E731
     r = Receipt().align("center").bold(True).size(2, 2).line(T["shop"]).size().bold(False)
+    if lang == "fr" and lane_id.startswith("Lane "):
+        lane_id = "Caisse " + lane_id[5:]
     r.line(f"{lane_id}  {time.strftime('%d/%m/%Y %H:%M')}").line(f"{T['sale']} {s.id}").align("left").rule()
     if s.cancelled:
         r.align("center").bold(True).line(T["cancelled"]).bold(False).align("left")

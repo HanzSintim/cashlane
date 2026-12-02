@@ -53,6 +53,55 @@ def test_staff_fault_alerts_have_french():
     assert fr_staff("Change payout: Hopper €2 stopped with 3 unpaid").startswith("Rendu de monnaie : Le monnayeur €2")
 
 
+def test_every_activity_line_has_french(tmp_path):
+    """Run a busy day's worth of events and check each log line has French."""
+    import asyncio
+    import shutil
+
+    from cashlane.devices import SimCardTerminal, SimCashAcceptor, SimDispenser
+    from cashlane.lane import Lane
+    from cashlane.profiles import PROFILES
+
+    shutil.copy(Path(__file__).resolve().parent.parent / "data" / "catalog.json", tmp_path / "catalog.json")
+
+    async def go():
+        lane = Lane(tmp_path, SimCashAcceptor(speed=0), SimDispenser(speed=0), SimCardTerminal(speed=0),
+                    profile=PROFILES["nv9_6_hoppers_roundup"])
+        await lane.scan("nope")                       # unknown barcode
+        await lane.scan("2000000000015")
+        await lane.cancel()                           # basket cleared
+        await lane.scan("2000000000091")
+        await lane.pay_cash()
+        await lane.acceptor.insert(20000)             # refused note
+        await lane.acceptor.insert(1000)              # change, maybe rounded
+        await lane.new_session()
+        await lane.scan("2000000000015")
+        lane.card.mode = "decline"
+        await lane.pay_card()                         # declined
+        lane.card.mode = "approve"
+        await lane.pay_card()                         # approved
+        await lane.new_session()
+        await lane.scan("2000000000015")
+        await lane.pay_cash()
+        lane.dispenser.jam_next = True
+        await lane.acceptor.insert(1000)              # jam, voucher
+        await lane.new_session()
+        await lane.scan("2000000000091")
+        await lane.pay_cash()
+        await lane.acceptor.insert(200)
+        await lane.cancel()                           # refund (payout still faulted: voucher)
+        await lane.clear_fault()
+        await lane.refill(200, 10)
+        await lane.load_float()
+        await lane.empty_cashbox()
+        return lane.events
+
+    events = asyncio.run(go())
+    assert len(events) > 15
+    missing = [e["text"] for e in events if e["text_fr"] == e["text"]]
+    assert not missing, missing
+
+
 def test_found_the_messages():
     # Guard against the regex silently matching nothing.
     assert sum(1 for _ in customer_messages()) > 10
