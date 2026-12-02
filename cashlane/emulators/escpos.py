@@ -49,7 +49,7 @@ class PrinterEmu:
                 need = 5 + n
                 if len(b) >= i + need and b[i + 5:i + 8] == b"\x31\x50\x30":
                     self.qr_codes.append(bytes(b[i + 8:i + need]).decode("ascii"))
-                    self._line += "[QR]"
+                    self._page.append("[QR]")  # printed as its own block
             elif c == 0x1D and b[i + 1:i + 2] == b"V":            # GS V m n: cut
                 need = 4
                 if len(b) >= i + 4:
