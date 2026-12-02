@@ -72,6 +72,17 @@ def test_fast_enough_on_a_full_machine():
     assert time.perf_counter() - t < 2.0
 
 
+def test_fast_when_exact_change_is_impossible_with_big_hoppers():
+    # No 1c or 2c: every odd amount is impossible, and must fail fast even
+    # with hundreds of coins per hopper (this used to take seconds).
+    stock = {200: 500, 100: 500, 50: 500, 20: 500, 10: 500, 5: 500}
+    t = time.perf_counter()
+    for amount in range(1, 9999, 2):
+        if amount % 5:
+            assert make_change(amount, stock, optimal=False) is None
+    assert time.perf_counter() - t < 2.0
+
+
 def test_fast_when_large_coins_are_missing():
     # Only small coins left: the worst shape for the search.
     stock = {10: 200, 5: 200, 2: 200, 1: 200}  # €36 in total
