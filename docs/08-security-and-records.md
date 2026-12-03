@@ -1,5 +1,7 @@
 # Security and records
 
+**English** · [Français](fr/08-securite.md)
+
 ## Staff PIN
 
 `cashlane/staff.py`.

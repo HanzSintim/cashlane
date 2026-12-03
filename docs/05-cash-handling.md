@@ -1,5 +1,7 @@
 # How cash is handled
 
+**English** · [Français](fr/05-gestion-especes.md)
+
 This is the heart of CashLane: deciding which money to accept, working out change, and keeping track of every piece.
 
 ## Money is whole cents

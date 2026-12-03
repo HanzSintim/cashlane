@@ -1,6 +1,8 @@
 # Staff guide
 
-The staff screen is at `/operator` (for example http://localhost:8400/operator). It shows one lane and updates live. It starts in French; the language button switches to English and the choice is remembered on that device. Fault alerts are translated; the activity log is kept as written, in English.
+**English** · [Français](fr/02-guide-personnel.md)
+
+The staff screen is at `/operator` (for example http://localhost:8400/operator). It shows one lane and updates live. It starts in French; the language button switches to English and the choice is remembered on that device. Everything on it, alerts and activity log included, is in both languages.
 
 ## Signing in
 

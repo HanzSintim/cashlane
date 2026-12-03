@@ -1,5 +1,7 @@
 # Customer guide
 
+**English** · [Français](fr/01-guide-client.md)
+
 This is how a shopper uses a CashLane self checkout. Every step below matches what the customer screen does today.
 
 ## Language

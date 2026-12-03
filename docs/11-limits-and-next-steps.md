@@ -1,5 +1,7 @@
 # Limits and next steps
 
+**English** · [Français](fr/11-limites-et-suite.md)
+
 What this proof of concept does **not** do yet, so nobody mistakes it for a finished product.
 
 ## Not tested on real devices
@@ -13,7 +15,6 @@ The drivers are built from the published protocols and tested against emulators 
 | Card terminal | Card payments are simulated. | Integrate the chosen payment provider's terminal SDK behind `CardTerminal`. |
 | eSSP encryption | Needed only for a note recycler (`full_recycler` build). | Key exchange and AES layer in `protocols/ssp.py`. |
 | Hopper cipher codes | Some hoppers refuse to pay without one. | Add per model once the hopper is chosen. |
-| Activity log in English only | The staff screen and alerts are in French, the activity lines are not. | Translate the log lines like the alerts. |
 | Time model is a guess | The seconds per step in the day simulation are rough. | Time real people at a real or mock lane and put the figures in `Assumptions`. |
 | One lane per server | Shops have several lanes and one staff view. | A shared back office listing lanes. |
 | No weighing, bagging area scale, age checks, promotions or VAT on receipts | Standard in real self checkouts. | Outside the cash question this prototype answers. |

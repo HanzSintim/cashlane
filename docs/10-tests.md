@@ -1,10 +1,12 @@
 # Tests
 
+**English** · [Français](fr/10-tests.md)
+
 ```
 .venv\Scripts\python -m pytest
 ```
 
-74 tests, about 15 seconds. Device tests run the emulators 50 times faster than real time.
+75 tests, about 15 seconds. Device tests run the emulators 50 times faster than real time.
 
 | File | Tests | Proves |
 | --- | --- | --- |
@@ -18,4 +20,4 @@
 | `test_audit.py` | 3 | Chain valid and continuing across a restart; edit, delete and reorder each detected at the right line; broken log shown on the staff screen. |
 | `test_recovery.py` | 4 | Power cut while paying cash (resumes and finishes), during a card payment (no silent retry, staff alert, cleared by staff), during payout (voucher for unconfirmed change, sale recorded), and after a finished sale (nothing to do). |
 | `test_staff.py` | 5 | PIN stored only as a hash and surviving restart, lockout after five tries, token expiry, PIN rules, staff endpoints refusing missing or wrong tokens while the customer side stays open, customer answers and the customer live feed carrying no stock or takings, the staff live feed refusing a bad token and accepting a good one. |
-| `test_i18n.py` | 4 | Every customer message found in the source has French, messages with values translate, staff fault alerts translate, and the search really finds the messages. |
+| `test_i18n.py` | 5 | Every customer message found in the source has French, messages with values translate, staff fault alerts translate, every activity line of a busy sequence has French, and the search really finds the messages. |

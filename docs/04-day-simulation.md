@@ -1,5 +1,7 @@
 # Hardware choice: the day simulation
 
+**English** · [Français](fr/04-simulation.md)
+
 Before buying hardware, the key question is: **which build lets cash customers pay without being turned away, and how much staff work does it need?** `cashlane/daysim.py` answers it by running whole trading days of simulated customers through the real checkout code.
 
 ## How it works

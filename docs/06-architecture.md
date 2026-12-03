@@ -1,5 +1,7 @@
 # Architecture
 
+**English** · [Français](fr/06-architecture.md)
+
 ## Layers
 
 ```

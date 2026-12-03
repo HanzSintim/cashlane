@@ -1,8 +1,10 @@
 # HTTP and WebSocket API
 
+**English** · [Français](fr/09-api.md)
+
 The screens use only these. Requests and answers are JSON. Amounts are cents.
 
-Errors from the checkout come back as HTTP **409** with `{"detail": {"en": "...", "fr": "..."}}`. Staff endpoints without a valid token answer **401**.
+Errors from the checkout come back as HTTP **409** with `{"detail": {"en": "...", "fr": "..."}}`. Staff endpoints without a valid token answer **401**, also with both languages.
 
 ## Pages
 
@@ -74,7 +76,7 @@ Customer answers from the HTTP endpoints are the customer view too.
 | `message` | Last customer message: `id`, `text`, `text_fr`, `level` (info, ok, warn, error). |
 | `inventory` | `profile`, `recyclers` (denom, count, capacity, low), `cashbox`, `cashbox_pieces`, `cashbox_capacity`, `recycler_value`, `cashbox_value`. |
 | `alerts` | `level`, `kind` (empty, low, full, cashbox_full, fault), `denom`, and for faults `text` and `text_fr`. |
-| `events` | The last 40 activity lines, newest first: `ts`, `text`, `level`. |
-| `devices` | `acceptor_enabled`, `dispenser_fault`, `dispenser_jam_next`, `card_mode`. |
+| `events` | The last 40 activity lines, newest first: `ts`, `text`, `text_fr`, `level`. |
+| `devices` | `acceptor_enabled`, `dispenser_fault`, `dispenser_fault_fr`, `dispenser_jam_next`, `card_mode`. |
 | `today` | `count`, `sales`, `cash`, `card`, `cancelled`. |
 | `log` | `ok`, `records`, `why`. |

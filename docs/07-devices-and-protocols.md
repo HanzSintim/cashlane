@@ -1,5 +1,7 @@
 # Devices and protocols
 
+**English** · [Français](fr/07-appareils-et-protocoles.md)
+
 CashLane talks to four kinds of device. For each one this page gives the protocol, what the driver does, how it was checked, and what is still unconfirmed.
 
 | Device | Example class | Protocol | Driver | Emulator |

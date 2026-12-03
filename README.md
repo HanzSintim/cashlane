@@ -1,5 +1,7 @@
 # CashLane
 
+**English** · [Français](README.fr.md)
+
 A self checkout that takes cash as well as card.
 
 Most supermarket self checkouts are card only. Paying with notes and coins means queueing for a cashier. CashLane puts the cash handling into the self checkout itself, and adds three rules that existing machines do not have:
@@ -24,7 +26,7 @@ This repository is the **software proof of concept**. All the software runs toda
 | Card terminal | Simulated only; needs the payment provider's SDK |
 | Circuit work (LTspice, KiCad) | Paused on purpose until the software is reviewed |
 
-74 automated tests, all passing.
+75 automated tests, all passing.
 
 ## Try it in two minutes
 
@@ -52,7 +54,7 @@ Run the tests with `.venv\Scripts\python -m pytest`.
 
 ## Documentation
 
-Read in this order, from using it to how it works inside.
+Read in this order, from using it to how it works inside. Every page also exists in French in [docs/fr](docs/fr/).
 
 | Document | For |
 | --- | --- |
@@ -85,13 +87,13 @@ cashlane/            Python package (server, checkout logic, drivers)
   printer.py         ESC/POS receipts
   staff.py           staff PIN
   audit.py           sealed sales log
-  i18n.py            French versions of customer messages
+  i18n.py            French versions of customer and staff messages
   daysim.py          whole day simulation
   studies.py         cash share, float size, fault and timing studies
   server.py          HTTP and WebSocket server
 static/              customer and staff screens (HTML, CSS, JavaScript)
 data/catalog.json    demo products (the only tracked data file)
 results/             day simulation results
-tests/               74 tests
-docs/                this documentation
+tests/               75 tests
+docs/                this documentation (docs/fr/ in French)
 ```

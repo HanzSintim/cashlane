@@ -1,5 +1,7 @@
 # Install and run
 
+**English** · [Français](fr/03-installer-et-lancer.md)
+
 ## Requirements
 
 * Python 3.12 (tested with 3.12.10 on Windows 11).
@@ -99,7 +101,7 @@ Prices are whole cents. The demo barcodes start with `2`, a range for in store u
 
 | Command | Does |
 | --- | --- |
-| `.venv\Scripts\python -m pytest` | Runs the 74 tests (about 15 seconds). |
+| `.venv\Scripts\python -m pytest` | Runs the 75 tests (about 15 seconds). |
 | `.venv\Scripts\python -m cashlane.studies --days 10 --out results\my_studies.json` | Cash share, float size, payout fault and time per customer studies (about 3 minutes). |
 | `.venv\Scripts\python -m cashlane.daysim --days 20 --refill-every 25 --out results\my_run.json` | Whole day simulation for every profile. Options: `--customers`, `--cash-share`, `--profiles`. See [the day simulation](04-day-simulation.md). |
 | `.venv\Scripts\python -m cashlane.audit data\transactions.jsonl` | Checks the sealed sales log. Exit code 0 if intact, 1 if not. |

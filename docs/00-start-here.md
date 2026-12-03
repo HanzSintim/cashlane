@@ -1,5 +1,7 @@
 # Start here: launch it and try everything
 
+**English** · [Français](fr/00-pour-commencer.md)
+
 This guide takes you from nothing to having tried every part of CashLane on this computer. Commands are for **PowerShell** on Windows.
 
 ## 1. One time setup
