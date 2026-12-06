@@ -23,10 +23,11 @@ This repository is the **software proof of concept**. All the software runs toda
 | Receipt printer (ESC/POS) with voucher QR codes, in the customer's language | Done, tested against an emulator |
 | Staff PIN (actions and live staff data), tamper evident sales log, recovery after a power cut | Done, tested |
 | Whole day simulation and studies (cash share, float size, faults, time per customer) | Done, results in `results/` |
+| 3D demonstration with a guided tour, and receipts printed on the laptop with real QR codes | Done, at `/demo` |
 | Card terminal | Simulated only; needs the payment provider's SDK |
 | Circuit work (LTspice, KiCad) | Paused on purpose until the software is reviewed |
 
-77 automated tests, all passing.
+82 automated tests, all passing.
 
 ## Try it in two minutes
 
@@ -39,6 +40,8 @@ python -m venv .venv
 ```
 
 Open http://localhost:8400 for the customer screen. The dark panel on the right is the **hardware simulator**: click notes and coins to "insert" them, jam the change, run out of receipt paper, decline the next card.
+
+Open http://localhost:8400/demo for the **3D demonstration**: a 3D self checkout driving the real lane, with a guided tour of every feature.
 
 Open http://localhost:8400/operator for the staff screen. The console says which staff PIN is in use: a new one is printed the first time, or set your own any time with `CASHLANE_STAFF_PIN`.
 
@@ -91,9 +94,9 @@ cashlane/            Python package (server, checkout logic, drivers)
   daysim.py          whole day simulation
   studies.py         cash share, float size, fault and timing studies
   server.py          HTTP and WebSocket server
-static/              customer and staff screens (HTML, CSS, JavaScript)
+static/              customer, staff and 3D demo screens (HTML, CSS, JavaScript)
 data/catalog.json    demo products (the only tracked data file)
 results/             day simulation results
-tests/               77 tests
+tests/               82 tests
 docs/                this documentation (docs/fr/ in French)
 ```

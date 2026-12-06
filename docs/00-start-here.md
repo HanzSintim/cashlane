@@ -118,6 +118,23 @@ Open http://localhost:8400/operator and enter the PIN.
 
 Every alert and what to do about it is in the [staff guide](02-staff-guide.md).
 
+## The 3D demonstration
+
+Open http://localhost:8400/demo (or the **3D demo** button at the top of the customer screen). It shows a 3D self checkout wired to the real lane: everything you do there is a real sale, and everything the lane does is shown on the machine and explained in the side panel.
+
+| Part | What it does |
+| --- | --- |
+| The machine | Screen (shows the live sale), scanner glass, card terminal, receipt slot, note slot, coin slot and change cup. Drag to turn around it, scroll to zoom. **3/4 view**, **Front**, **Side** move the camera. |
+| See inside | Makes the casing see through: one tube per change hopper, its height following the real number of coins (striped when low, heavy outline when jammed), the note validator, the coin validator and the cashbox with its value. |
+| Guided tour | Plays every feature by itself, in 12 steps, with an explanation of what happens inside at each one: scanning, the acceptance rule, a coin and a note going in, change, the receipt and sealed log, a jam turned into a voucher, refusals while the payout is broken, staff clearing it, the voucher used, cash then card, a declined card. **Pause**, **Next step**, **Stop**, and speed 1×, 1.5× or 2×. |
+| Basket | Product buttons: the item flies over the scanner and is added. **Pay with cash**, **Pay by card**, **Cancel**, **Next customer**. |
+| Wallet | Click a note or coin: it flies into its slot. Accepted pieces disappear inside; refused ones come back out, with the reason on the screen. |
+| Faults and special cases | Fake €20, use the last voucher, jam the next payout, decline the next card, paper out, and staff clearing a jam. |
+| Inside the machine | The live activity log, in the page's language. |
+| The receipt | Prints out of the slot after each sale. Click it to read it full size, with the voucher QR code, and **Print on this computer**. |
+
+The page has its own French and English switch, and the printed receipt follows it.
+
 ## 5. Things to try
 
 Have the customer screen and the staff screen side by side. Every step below works in both launch options.
@@ -160,6 +177,10 @@ Pay with cash, insert some coins, then **Annuler et rembourser / Cancel and refu
 ### Out of paper
 
 Set **Paper: out**, finish a sale. The staff screen shows the printer alert. Make a jammed payout while out of paper: the customer screen tells you to note the voucher code.
+
+### Print a real receipt
+
+After a sale, click **Print this receipt on this computer** under the receipt in the simulator panel (or click the receipt in the 3D demo). It prints at receipt width on your laptop's printer, or choose "Save as PDF". A voucher's QR code is real: scan it with a phone and it reads the voucher code.
 
 ### Language
 
@@ -219,3 +240,4 @@ Set them in the same PowerShell window before starting, as `$env:NAME = "value"`
 | `CASHLANE_STAFF_PIN` | `246810` | Staff PIN; replaces the stored one at start. |
 | `CASHLANE_DATA` | `C:\cashlane-data` | Keep the machine's data somewhere else (copy `catalog.json` there first). |
 | `PORT` | `8500` | Use another port. |
+| `CASHLANE_SIMULATOR` | `off` | Removes the simulator panel's endpoints and the 3D demo. Use it for a lane in a real shop. |

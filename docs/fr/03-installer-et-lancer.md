@@ -8,7 +8,7 @@
 * Un navigateur récent pour les écrans.
 * Plus tard, pour le vrai matériel : des adaptateurs série USB pour les appareils (voir [appareils et protocoles](07-appareils-et-protocoles.md)).
 
-Paquets Python, figés dans `requirements.txt` : `fastapi` et `uvicorn` (serveur web), `pytest` et `httpx` (tests), `pyserial` (vrais ports série ; le simulateur et les émulateurs n'en ont pas besoin).
+Paquets Python, figés dans `requirements.txt` : `fastapi` et `uvicorn` (serveur web), `pytest` et `httpx` (tests), `pyserial` (vrais ports série ; le simulateur et les émulateurs n'en ont pas besoin), `qrcode` (QR codes des bons pour les tickets imprimés sur l'ordinateur).
 
 ## Installer
 
@@ -29,6 +29,7 @@ Sous Linux ou macOS, utilisez `.venv/bin/pip` et `.venv/bin/python`.
 | --- | --- |
 | http://localhost:8400/ | Écran client, avec le panneau du simulateur matériel |
 | http://localhost:8400/operator | Écran du personnel |
+| http://localhost:8400/demo | Démonstration 3D, qui pilote la vraie caisse |
 
 Le serveur n'écoute que sur 127.0.0.1. Ctrl+C l'arrête.
 
@@ -54,6 +55,7 @@ Tous les réglages sont des variables d'environnement lues au démarrage.
 | `CASHLANE_DATA` | `data/` du dépôt | Dossier du catalogue et de tous les fichiers créés pendant le fonctionnement. |
 | `CASHLANE_STAFF_PIN` | aucun | Code PIN du personnel, 4 à 8 chiffres. Défini, il remplace le code enregistré au démarrage. |
 | `PORT` | `8400` | Port du serveur web. |
+| `CASHLANE_SIMULATOR` | `on` | `off` retire `/api/sim/*` et `/demo`. Ils sont ouverts à toute personne qui atteint le serveur : désactivez ces points d'accès sur une caisse dans un vrai magasin. |
 
 Exemple, matériel émulé avec une configuration à 6 trémies et arrondi, sur le port 8401 :
 
@@ -101,7 +103,7 @@ Les prix sont en centimes entiers. Les codes-barres de démonstration commencent
 
 | Commande | Effet |
 | --- | --- |
-| `.venv\Scripts\python -m pytest` | Lance les 77 tests (environ 15 secondes). |
+| `.venv\Scripts\python -m pytest` | Lance les 82 tests (environ 15 secondes). |
 | `.venv\Scripts\python -m cashlane.studies --days 10 --out results\mes_etudes.json` | Études : part d'espèces, taille du fonds, pannes de rendu et temps par client (environ 3 minutes). |
 | `.venv\Scripts\python -m cashlane.daysim --days 20 --refill-every 25 --out results\mon_essai.json` | Simulation de journées entières pour chaque profil. Options : `--customers`, `--cash-share`, `--jam-rate`, `--profiles`. Voir [la simulation](04-simulation.md). |
 | `.venv\Scripts\python -m cashlane.audit data\transactions.jsonl` | Vérifie le journal des ventes scellé. Code de sortie 0 s'il est intact, 1 sinon. |

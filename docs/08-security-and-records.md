@@ -55,5 +55,6 @@ Staff clear recovery alerts with **Mark faults as dealt with**.
 * A piece that arrives while no cash payment is open is kept and repaid as a voucher, never lost.
 * Notes are checked twice: by the validator's inhibits and again in escrow.
 * The server listens on 127.0.0.1 only.
+* The simulator (its panel's endpoints and the 3D demo) is open by design for demonstrations; `CASHLANE_SIMULATOR=off` removes it for a lane in a real shop.
 
 What is **not** protected yet is listed in [limits and next steps](11-limits-and-next-steps.md).

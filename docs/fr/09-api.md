@@ -12,6 +12,7 @@ Les erreurs de la caisse reviennent en HTTP **409** avec `{"detail": {"en": "...
 | --- | --- | --- |
 | GET | `/` | Écran client |
 | GET | `/operator` | Écran du personnel |
+| GET | `/demo` | Démonstration 3D |
 | GET | `/static/...` | Scripts, styles |
 
 ## Client
@@ -42,7 +43,12 @@ Seulement pour le panneau du simulateur.
 | POST | `/api/sim/jam` | `{"on": true}` | Bloque le prochain rendu. |
 | POST | `/api/sim/card` | `{"on": false}` | La carte suivante est refusée (`true` l'accepte). |
 | POST | `/api/sim/paper` | `{"on": false}` | Plus de papier (`true` en remet). |
-| GET | `/api/sim/receipt` | | Dernier ticket imprimé en texte, nombre de tickets, état du papier. |
+| GET | `/api/sim/receipt` | | Dernier ticket imprimé en texte, ses QR codes de bon (`qr`), nombre de tickets, état du papier. |
+| GET | `/api/sim/inside` | | Pour la démo 3D : niveaux des trémies, coffre, panne de rendu, 12 dernières lignes d'activité, état du journal. |
+| POST | `/api/sim/clear-fault` | | Le remplaçant, dans la démo, du personnel qui débloque. |
+| GET | `/api/qr.svg?code=CL-...` | | Un vrai QR code pour un code de bon (tout autre texte est refusé). |
+
+Tous les points d'accès `/api/sim/*` et `/demo` répondent 404 quand le serveur tourne avec `CASHLANE_SIMULATOR=off`.
 
 ## Personnel
 

@@ -8,7 +8,7 @@
 * A modern browser for the screens.
 * For real hardware later: USB serial adapters for the devices (see [devices and protocols](07-devices-and-protocols.md)).
 
-Python packages, pinned in `requirements.txt`: `fastapi` and `uvicorn` (web server), `pytest` and `httpx` (tests), `pyserial` (real serial ports; the simulator and emulators do not need it).
+Python packages, pinned in `requirements.txt`: `fastapi` and `uvicorn` (web server), `pytest` and `httpx` (tests), `pyserial` (real serial ports; the simulator and emulators do not need it), `qrcode` (voucher QR codes for receipts printed on the laptop).
 
 ## Install
 
@@ -29,6 +29,7 @@ On Linux or macOS use `.venv/bin/pip` and `.venv/bin/python`.
 | --- | --- |
 | http://localhost:8400/ | Customer screen, with the hardware simulator panel |
 | http://localhost:8400/operator | Staff screen |
+| http://localhost:8400/demo | 3D demonstration, driving the real lane |
 
 The server listens on 127.0.0.1 only. Stop it with Ctrl+C.
 
@@ -54,6 +55,7 @@ All settings are environment variables read at start.
 | `CASHLANE_DATA` | `data/` in the repository | Folder for the catalog and all runtime files. |
 | `CASHLANE_STAFF_PIN` | none | Staff PIN, 4 to 8 digits. When set, it replaces the stored PIN at start. |
 | `PORT` | `8400` | Web server port. |
+| `CASHLANE_SIMULATOR` | `on` | `off` removes `/api/sim/*` and `/demo`. They are open to anyone who can reach the server, so switch them off on a lane in a real shop. |
 
 Example, emulated hardware with a 6 hopper build and round up, on port 8401:
 
@@ -101,7 +103,7 @@ Prices are whole cents. The demo barcodes start with `2`, a range for in store u
 
 | Command | Does |
 | --- | --- |
-| `.venv\Scripts\python -m pytest` | Runs the 77 tests (about 15 seconds). |
+| `.venv\Scripts\python -m pytest` | Runs the 82 tests (about 15 seconds). |
 | `.venv\Scripts\python -m cashlane.studies --days 10 --out results\my_studies.json` | Cash share, float size, payout fault and time per customer studies (about 3 minutes). |
 | `.venv\Scripts\python -m cashlane.daysim --days 20 --refill-every 25 --out results\my_run.json` | Whole day simulation for every profile. Options: `--customers`, `--cash-share`, `--profiles`. See [the day simulation](04-day-simulation.md). |
 | `.venv\Scripts\python -m cashlane.audit data\transactions.jsonl` | Checks the sealed sales log. Exit code 0 if intact, 1 if not. |

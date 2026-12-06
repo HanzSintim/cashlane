@@ -23,10 +23,11 @@ Ce dépôt est la **preuve de concept logicielle**. Tout le logiciel fonctionne 
 | Imprimante de tickets (ESC/POS) avec QR code sur les bons, dans la langue du client | Terminé, testé avec un émulateur |
 | Code PIN du personnel (actions et données en direct), journal des ventes scellé, reprise après coupure de courant | Terminé, testé |
 | Simulation de journées entières et études (part d'espèces, taille du fonds, pannes, temps par client) | Terminé, résultats dans `results/` |
+| Démonstration 3D avec visite guidée, et tickets imprimés sur l'ordinateur avec de vrais QR codes | Terminé, à l'adresse `/demo` |
 | Terminal de carte | Simulé seulement ; il faut le SDK du prestataire de paiement |
 | Électronique (LTspice, KiCad) | En pause volontairement jusqu'à la revue du logiciel |
 
-77 tests automatiques, tous réussis.
+82 tests automatiques, tous réussis.
 
 ## L'essayer en deux minutes
 
@@ -39,6 +40,8 @@ python -m venv .venv
 ```
 
 Ouvrez http://localhost:8400 pour l'écran client. Le panneau sombre à droite est le **simulateur matériel** : cliquez sur des billets et des pièces pour les « insérer », bloquez le rendu, videz le papier de l'imprimante, faites refuser la carte suivante.
+
+Ouvrez http://localhost:8400/demo pour la **démonstration 3D** : une caisse automatique en 3D qui pilote la vraie caisse, avec une visite guidée de chaque fonction.
 
 Ouvrez http://localhost:8400/operator pour l'écran du personnel. La console indique quel code PIN du personnel est en vigueur : un nouveau code s'affiche la première fois, ou choisissez le vôtre à tout moment avec `CASHLANE_STAFF_PIN`.
 
@@ -91,9 +94,9 @@ cashlane/            paquet Python (serveur, logique de caisse, pilotes)
   daysim.py          simulation de journées entières
   studies.py         études : part d'espèces, taille du fonds, pannes, temps
   server.py          serveur HTTP et WebSocket
-static/              écrans client et personnel (HTML, CSS, JavaScript)
+static/              écrans client, personnel et démo 3D (HTML, CSS, JavaScript)
 data/catalog.json    produits de démonstration (le seul fichier de données suivi)
 results/             résultats des simulations
-tests/               77 tests
+tests/               82 tests
 docs/                documentation en anglais ; docs/fr/ en français
 ```

@@ -118,6 +118,23 @@ Ouvrez http://localhost:8400/operator et entrez le code PIN.
 
 Chaque alerte et ce qu'il faut faire est dans le [guide du personnel](02-guide-personnel.md).
 
+## La démonstration 3D
+
+Ouvrez http://localhost:8400/demo (ou le bouton **Démo 3D** en haut de l'écran client). Elle montre une caisse automatique en 3D reliée à la vraie caisse : tout ce que vous y faites est une vraie vente, et tout ce que fait la caisse est montré sur la machine et expliqué dans le panneau de côté.
+
+| Élément | Effet |
+| --- | --- |
+| La machine | Écran (la vente en direct), vitre du scanner, terminal de carte, fente à ticket, fente à billets, fente à pièces et gobelet de monnaie. Faites glisser pour tourner autour, molette pour zoomer. **Vue 3/4**, **Face**, **Côté** déplacent la caméra. |
+| Voir l'intérieur | Rend le carter transparent : un tube par trémie de rendu, dont la hauteur suit le vrai nombre de pièces (hachuré quand c'est bas, épais contour en cas de bourrage), le lecteur de billets, le monnayeur et le coffre avec sa valeur. |
+| Visite guidée | Joue chaque fonction toute seule, en 12 étapes, avec l'explication de ce qui se passe à l'intérieur à chaque fois : scan, règle d'acceptation, une pièce et un billet qui entrent, monnaie, ticket et journal scellé, bourrage transformé en bon, refus pendant que le rendu est en panne, déblocage par le personnel, bon utilisé, espèces puis carte, carte refusée. **Pause**, **Étape suivante**, **Arrêter**, et vitesse 1×, 1,5× ou 2×. |
+| Panier | Boutons de produits : l'article passe sur le scanner et s'ajoute. **Payer en espèces**, **Payer par carte**, **Annuler**, **Client suivant**. |
+| Porte-monnaie | Cliquez sur un billet ou une pièce : il vole jusqu'à sa fente. Ce qui est accepté disparaît dedans ; ce qui est refusé ressort, avec la raison à l'écran. |
+| Pannes et cas particuliers | Faux billet de 20 €, utiliser le dernier bon, bloquer le prochain rendu, refuser la carte suivante, plus de papier, et déblocage par le personnel. |
+| Dans la machine | Le journal d'activité en direct, dans la langue de la page. |
+| Le ticket | Sort de la fente après chaque vente. Cliquez dessus pour le lire en grand, avec le QR code du bon, et **Imprimer sur cet ordinateur**. |
+
+La page a son propre bouton français et anglais, et le ticket imprimé suit la même langue.
+
 ## 5. Choses à essayer
 
 Mettez l'écran client et l'écran du personnel côte à côte. Chaque étape marche avec les deux options de lancement.
@@ -160,6 +177,10 @@ Payez en espèces, insérez quelques pièces, puis **Annuler et rembourser**. Vo
 ### Plus de papier
 
 Choisissez **Papier : vide** et terminez une vente. L'écran du personnel affiche l'alerte imprimante. Bloquez un rendu pendant qu'il n'y a plus de papier : l'écran client vous demande de noter le code du bon.
+
+### Imprimer un vrai ticket
+
+Après une vente, cliquez sur **Imprimer ce ticket sur cet ordinateur** sous le ticket dans le panneau du simulateur (ou cliquez sur le ticket dans la démo 3D). Il s'imprime à la largeur d'un ticket sur l'imprimante de votre ordinateur, ou choisissez « Enregistrer au format PDF ». Le QR code d'un bon est réel : un téléphone qui le scanne lit le code du bon.
 
 ### La langue
 
@@ -219,3 +240,4 @@ Définissez ces réglages dans la même fenêtre PowerShell avant de démarrer, 
 | `CASHLANE_STAFF_PIN` | `246810` | Code PIN du personnel ; remplace le code enregistré au démarrage. |
 | `CASHLANE_DATA` | `C:\cashlane-data` | Ranger les données de la machine ailleurs (copiez d'abord `catalog.json`). |
 | `PORT` | `8500` | Utiliser un autre port. |
+| `CASHLANE_SIMULATOR` | `off` | Retire les points d'accès du simulateur et la démo 3D. À utiliser pour une caisse dans un vrai magasin. |

@@ -55,5 +55,6 @@ Le personnel efface les alertes de reprise avec **Marquer les pannes comme trait
 * Une pièce qui arrive alors qu'aucun paiement en espèces n'est ouvert est gardée et rendue sous forme de bon, jamais perdue.
 * Les billets sont vérifiés deux fois : par les blocages du lecteur, puis en séquestre.
 * Le serveur n'écoute que sur 127.0.0.1.
+* Le simulateur (les points d'accès de son panneau et la démo 3D) est ouvert volontairement pour les démonstrations ; `CASHLANE_SIMULATOR=off` le retire pour une caisse dans un vrai magasin.
 
 Ce qui n'est **pas encore** protégé est listé dans [limites et suite](11-limites-et-suite.md).

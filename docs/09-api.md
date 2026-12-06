@@ -12,6 +12,7 @@ Errors from the checkout come back as HTTP **409** with `{"detail": {"en": "..."
 | --- | --- | --- |
 | GET | `/` | Customer screen |
 | GET | `/operator` | Staff screen |
+| GET | `/demo` | 3D demonstration |
 | GET | `/static/...` | Scripts, styles |
 
 ## Customer
@@ -42,7 +43,12 @@ Only for the simulator panel.
 | POST | `/api/sim/jam` | `{"on": true}` | Jams the next payout. |
 | POST | `/api/sim/card` | `{"on": false}` | Next card declined (`true` approves). |
 | POST | `/api/sim/paper` | `{"on": false}` | Receipt paper out (`true` loads it). |
-| GET | `/api/sim/receipt` | | Last printed receipt as text, receipt count, paper state. |
+| GET | `/api/sim/receipt` | | Last printed receipt as text, its voucher QR codes (`qr`), receipt count, paper state. |
+| GET | `/api/sim/inside` | | For the 3D demo: hopper levels, cashbox, payout fault, last 12 activity lines, log status. |
+| POST | `/api/sim/clear-fault` | | The demo's stand in for staff clearing a jam. |
+| GET | `/api/qr.svg?code=CL-...` | | A real QR code for a voucher code (other text is refused). |
+
+All `/api/sim/*` endpoints and `/demo` answer 404 when the server runs with `CASHLANE_SIMULATOR=off`.
 
 ## Staff
 
