@@ -11,7 +11,7 @@
 * Un jeton s'obtient avec `POST /api/staff/login` et le bon code. Il dure 8 heures. L'écran du personnel le garde dans le stockage de session du navigateur : fermer l'onglet l'oublie.
 * Le code n'est jamais enregistré. `staff.json` contient un sel aléatoire de 16 octets et une empreinte PBKDF2 SHA 256 avec 200 000 itérations. La vérification utilise une comparaison en temps constant.
 * Cinq mauvais codes bloquent la connexion pendant 60 secondes.
-* Les codes font 4 à 8 chiffres. Au premier démarrage, le code est `CASHLANE_STAFF_PIN` s'il est défini ; sinon 6 chiffres aléatoires sont affichés une fois dans la console.
+* Les codes font 4 à 8 chiffres. À chaque démarrage : si `CASHLANE_STAFF_PIN` est défini, il devient le code (et remplace celui qui était enregistré) ; sinon, si aucun code n'existe, 6 chiffres aléatoires sont créés et affichés ; sinon le code enregistré est conservé. La console indique lequel, à chaque fois.
 
 ## Journal des ventes scellé
 

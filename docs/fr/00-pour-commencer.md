@@ -61,19 +61,19 @@ Cet espace de travail a deux entrées de lancement dans `codes\.claude\launch.js
 
 ### Le code PIN du personnel
 
-Au tout premier démarrage, le serveur affiche une ligne comme :
+À chaque démarrage, la première ligne du serveur indique quel code PIN du personnel est en vigueur. La toute première fois, il en crée un :
 
 ```
-[cashlane] new staff PIN: 482913 (shown once; set CASHLANE_STAFF_PIN to choose it)
+[cashlane] new staff PIN: 482913  (write it down; set CASHLANE_STAFF_PIN to choose your own)
 ```
 
-Notez ce code. Pour choisir votre propre code à la place, définissez votre code **avant le premier démarrage** :
+Notez ce code. Aux démarrages suivants, la console affiche `staff PIN: unchanged`. Pour choisir votre propre code, à tout moment, démarrez le serveur ainsi ; il remplace le code enregistré :
 
 ```powershell
 $env:CASHLANE_STAFF_PIN = "246810"; .venv\Scripts\python -m cashlane.server
 ```
 
-Pour changer le code plus tard : arrêtez le serveur, supprimez `data\staff.json` et redémarrez avec `CASHLANE_STAFF_PIN` défini.
+La console affiche alors `staff PIN: the one you set in CASHLANE_STAFF_PIN`. Code oublié ? Faites de même avec un nouveau code.
 
 ## 3. Visite de l'écran client
 
@@ -206,7 +206,7 @@ La première compare les configurations matérielles sur des journées entières
 Remove-Item data\inventory.json, data\transactions.jsonl, data\vouchers.json, data\session.json -ErrorAction SilentlyContinue
 ```
 
-Ajoutez `data\staff.json` à la liste pour choisir un nouveau code PIN.
+Pour choisir un nouveau code PIN, démarrez avec `CASHLANE_STAFF_PIN` défini (voir plus haut).
 
 ## 7. Réglages
 
@@ -216,6 +216,6 @@ Définissez ces réglages dans la même fenêtre PowerShell avant de démarrer, 
 | --- | --- | --- |
 | `CASHLANE_DEVICES` | `emulated` | Vrais pilotes sur matériel émulé (option B). |
 | `CASHLANE_PROFILE` | `nv9_6_hoppers_roundup` | Configuration matérielle à utiliser. Les noms sont dans [gestion des espèces](05-gestion-especes.md#profils-matériels). |
-| `CASHLANE_STAFF_PIN` | `246810` | Code PIN du personnel au premier démarrage. |
+| `CASHLANE_STAFF_PIN` | `246810` | Code PIN du personnel ; remplace le code enregistré au démarrage. |
 | `CASHLANE_DATA` | `C:\cashlane-data` | Ranger les données de la machine ailleurs (copiez d'abord `catalog.json`). |
 | `PORT` | `8500` | Utiliser un autre port. |

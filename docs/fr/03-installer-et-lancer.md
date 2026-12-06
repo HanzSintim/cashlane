@@ -52,7 +52,7 @@ Tous les réglages sont des variables d'environnement lues au démarrage.
 | `CASHLANE_DEVICES` | `simulated` | `simulated` ou `emulated` (voir plus haut). |
 | `CASHLANE_PROFILE` | `full_recycler` (simulé), `nv9_8_hoppers` (émulé) | Configuration matérielle : quels billets et pièces peuvent être rendus. Les noms sont dans [gestion des espèces](05-gestion-especes.md#profils-matériels). |
 | `CASHLANE_DATA` | `data/` du dépôt | Dossier du catalogue et de tous les fichiers créés pendant le fonctionnement. |
-| `CASHLANE_STAFF_PIN` | aucun | Code PIN du personnel utilisé quand `staff.json` n'existe pas encore. 4 à 8 chiffres. |
+| `CASHLANE_STAFF_PIN` | aucun | Code PIN du personnel, 4 à 8 chiffres. Défini, il remplace le code enregistré au démarrage. |
 | `PORT` | `8400` | Port du serveur web. |
 
 Exemple, matériel émulé avec une configuration à 6 trémies et arrondi, sur le port 8401 :
@@ -75,7 +75,7 @@ Tout ce dont la caisse se souvient se trouve dans le dossier de données. Seul `
 | `transactions.jsonl` | à la fin de chaque vente | Un enregistrement JSON scellé par vente terminée et par paiement en espèces annulé (voir [sécurité et traçabilité](08-securite.md)). Vider un panier avant de payer n'écrit rien. |
 | `vouchers.json` | quand un bon est émis ou utilisé | Chaque bon : code, valeur, raison, heure, utilisé ou non. |
 | `session.json` | à chaque changement de la vente en cours | La vente en cours, pour la reprise après coupure. |
-| `staff.json` | au premier démarrage | Sel et empreinte du code PIN du personnel. |
+| `staff.json` | quand un code est créé ou défini | Sel et empreinte du code PIN du personnel. |
 
 ### Repartir de zéro
 
@@ -101,7 +101,7 @@ Les prix sont en centimes entiers. Les codes-barres de démonstration commencent
 
 | Commande | Effet |
 | --- | --- |
-| `.venv\Scripts\python -m pytest` | Lance les 75 tests (environ 15 secondes). |
+| `.venv\Scripts\python -m pytest` | Lance les 77 tests (environ 15 secondes). |
 | `.venv\Scripts\python -m cashlane.studies --days 10 --out results\mes_etudes.json` | Études : part d'espèces, taille du fonds, pannes de rendu et temps par client (environ 3 minutes). |
 | `.venv\Scripts\python -m cashlane.daysim --days 20 --refill-every 25 --out results\mon_essai.json` | Simulation de journées entières pour chaque profil. Options : `--customers`, `--cash-share`, `--jam-rate`, `--profiles`. Voir [la simulation](04-simulation.md). |
 | `.venv\Scripts\python -m cashlane.audit data\transactions.jsonl` | Vérifie le journal des ventes scellé. Code de sortie 0 s'il est intact, 1 sinon. |

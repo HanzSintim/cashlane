@@ -61,19 +61,19 @@ This workspace has two launch entries in `codes\.claude\launch.json`, so you can
 
 ### The staff PIN
 
-The very first time the server starts, it prints a line like:
+Every time the server starts, its first line says which staff PIN is in use. The very first time, it creates one:
 
 ```
-[cashlane] new staff PIN: 482913 (shown once; set CASHLANE_STAFF_PIN to choose it)
+[cashlane] new staff PIN: 482913  (write it down; set CASHLANE_STAFF_PIN to choose your own)
 ```
 
-Write it down. To choose your own PIN instead, set it **before the first start**:
+Write it down. Later starts say `staff PIN: unchanged`. To choose your own PIN, at any time, start the server like this; it replaces whatever PIN was stored:
 
 ```powershell
 $env:CASHLANE_STAFF_PIN = "246810"; .venv\Scripts\python -m cashlane.server
 ```
 
-To change the PIN later: stop the server, delete `data\staff.json`, and start again with `CASHLANE_STAFF_PIN` set.
+The console then says `staff PIN: the one you set in CASHLANE_STAFF_PIN`. Forgot the PIN? Do the same with a new one.
 
 ## 3. Tour of the customer screen
 
@@ -206,7 +206,7 @@ The first compares the hardware builds over whole days; the second adds cash sha
 Remove-Item data\inventory.json, data\transactions.jsonl, data\vouchers.json, data\session.json -ErrorAction SilentlyContinue
 ```
 
-Add `data\staff.json` to that list to choose a new staff PIN.
+To choose a new staff PIN, start with `CASHLANE_STAFF_PIN` set (see above).
 
 ## 7. Settings you can change
 
@@ -216,6 +216,6 @@ Set them in the same PowerShell window before starting, as `$env:NAME = "value"`
 | --- | --- | --- |
 | `CASHLANE_DEVICES` | `emulated` | Real drivers on emulated hardware (option B). |
 | `CASHLANE_PROFILE` | `nv9_6_hoppers_roundup` | Which hardware build to run. Names in [cash handling](05-cash-handling.md#hardware-profiles). |
-| `CASHLANE_STAFF_PIN` | `246810` | Staff PIN on first start. |
+| `CASHLANE_STAFF_PIN` | `246810` | Staff PIN; replaces the stored one at start. |
 | `CASHLANE_DATA` | `C:\cashlane-data` | Keep the machine's data somewhere else (copy `catalog.json` there first). |
 | `PORT` | `8500` | Use another port. |

@@ -26,7 +26,7 @@ This repository is the **software proof of concept**. All the software runs toda
 | Card terminal | Simulated only; needs the payment provider's SDK |
 | Circuit work (LTspice, KiCad) | Paused on purpose until the software is reviewed |
 
-75 automated tests, all passing.
+77 automated tests, all passing.
 
 ## Try it in two minutes
 
@@ -40,7 +40,7 @@ python -m venv .venv
 
 Open http://localhost:8400 for the customer screen. The dark panel on the right is the **hardware simulator**: click notes and coins to "insert" them, jam the change, run out of receipt paper, decline the next card.
 
-Open http://localhost:8400/operator for the staff screen. The first start prints a staff PIN in the console (or set your own with `CASHLANE_STAFF_PIN` before the first start).
+Open http://localhost:8400/operator for the staff screen. The console says which staff PIN is in use: a new one is printed the first time, or set your own any time with `CASHLANE_STAFF_PIN`.
 
 To run the same screens on the real device drivers talking to emulated hardware:
 
@@ -94,6 +94,6 @@ cashlane/            Python package (server, checkout logic, drivers)
 static/              customer and staff screens (HTML, CSS, JavaScript)
 data/catalog.json    demo products (the only tracked data file)
 results/             day simulation results
-tests/               75 tests
+tests/               77 tests
 docs/                this documentation (docs/fr/ in French)
 ```

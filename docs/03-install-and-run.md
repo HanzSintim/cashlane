@@ -52,7 +52,7 @@ All settings are environment variables read at start.
 | `CASHLANE_DEVICES` | `simulated` | `simulated` or `emulated` (above). |
 | `CASHLANE_PROFILE` | `full_recycler` (simulated), `nv9_8_hoppers` (emulated) | Hardware build: which notes and coins can be paid back out. Names are listed in [cash handling](05-cash-handling.md#hardware-profiles). |
 | `CASHLANE_DATA` | `data/` in the repository | Folder for the catalog and all runtime files. |
-| `CASHLANE_STAFF_PIN` | none | Staff PIN used when `staff.json` does not exist yet. 4 to 8 digits. |
+| `CASHLANE_STAFF_PIN` | none | Staff PIN, 4 to 8 digits. When set, it replaces the stored PIN at start. |
 | `PORT` | `8400` | Web server port. |
 
 Example, emulated hardware with a 6 hopper build and round up, on port 8401:
@@ -75,7 +75,7 @@ Everything the lane remembers lives in the data folder. Only `catalog.json` is t
 | `transactions.jsonl` | at the end of every sale | One sealed JSON record per finished sale and per cancelled cash payment (see [security and records](08-security-and-records.md)). Clearing a basket before paying writes nothing. |
 | `vouchers.json` | when a voucher is issued or used | Every voucher: code, value, reason, time, used or not. |
 | `session.json` | on every change to the sale in progress | The sale in progress, for power cut recovery. |
-| `staff.json` | at first start | Salt and hash of the staff PIN. |
+| `staff.json` | when a PIN is created or set | Salt and hash of the staff PIN. |
 
 ### Start from clean
 
@@ -101,7 +101,7 @@ Prices are whole cents. The demo barcodes start with `2`, a range for in store u
 
 | Command | Does |
 | --- | --- |
-| `.venv\Scripts\python -m pytest` | Runs the 75 tests (about 15 seconds). |
+| `.venv\Scripts\python -m pytest` | Runs the 77 tests (about 15 seconds). |
 | `.venv\Scripts\python -m cashlane.studies --days 10 --out results\my_studies.json` | Cash share, float size, payout fault and time per customer studies (about 3 minutes). |
 | `.venv\Scripts\python -m cashlane.daysim --days 20 --refill-every 25 --out results\my_run.json` | Whole day simulation for every profile. Options: `--customers`, `--cash-share`, `--profiles`. See [the day simulation](04-day-simulation.md). |
 | `.venv\Scripts\python -m cashlane.audit data\transactions.jsonl` | Checks the sealed sales log. Exit code 0 if intact, 1 if not. |

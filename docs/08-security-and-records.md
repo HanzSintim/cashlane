@@ -11,7 +11,7 @@
 * A token comes from `POST /api/staff/login` with the right PIN. It lasts 8 hours. The staff screen keeps it in the browser's session storage, so closing the tab forgets it.
 * The PIN is never stored. `staff.json` holds a random 16 byte salt and a PBKDF2 SHA 256 hash with 200,000 iterations. Checking uses a constant time comparison.
 * Five wrong PINs lock sign in for 60 seconds.
-* PINs are 4 to 8 digits. On first start the PIN is `CASHLANE_STAFF_PIN` if set; otherwise 6 random digits are printed once to the console.
+* PINs are 4 to 8 digits. At every start: if `CASHLANE_STAFF_PIN` is set, it becomes the PIN (replacing the stored one); if not and none is stored, 6 random digits are created and printed; otherwise the stored PIN is kept. The console says which, every time.
 
 ## Sealed sales log
 

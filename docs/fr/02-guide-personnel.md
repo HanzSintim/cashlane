@@ -8,8 +8,8 @@ L'écran du personnel est à l'adresse `/operator` (par exemple http://localhost
 
 Tout l'écran du personnel demande le code PIN : les actions, et les données en direct elles aussi (stock, recettes, alertes, activité), qui ne commencent à arriver qu'après la connexion.
 
-* **Premier démarrage :** si `CASHLANE_STAFF_PIN` est défini (4 à 8 chiffres), il devient le code. Sinon, un code aléatoire à 6 chiffres est créé et affiché **une seule fois** dans la console du serveur : `[cashlane] new staff PIN: ......`. Notez ce code.
-* Le code est enregistré uniquement sous forme d'empreinte salée dans `data/staff.json`. Personne ne peut le relire depuis le fichier. Pour définir un nouveau code : arrêtez le serveur, supprimez `data/staff.json`, définissez `CASHLANE_STAFF_PIN` et redémarrez.
+* **Quel code :** la première ligne de la console du serveur l'indique à chaque démarrage. Si `CASHLANE_STAFF_PIN` est défini (4 à 8 chiffres), c'est le code, et il remplace celui qui était enregistré. S'il n'est pas défini et qu'aucun code n'existe encore, un code aléatoire à 6 chiffres est créé et affiché : `[cashlane] new staff PIN: ......`. Notez ce code. Sinon, le code enregistré est conservé.
+* Le code est enregistré uniquement sous forme d'empreinte salée dans `data/staff.json`. Personne ne peut le relire depuis le fichier. Pour définir un nouveau code (ou en cas d'oubli), arrêtez le serveur et redémarrez avec `CASHLANE_STAFF_PIN` défini.
 * **Cinq mauvais essais** bloquent la connexion pendant une minute.
 * Une connexion dure une journée de travail (8 heures) et s'oublie à la fermeture de l'onglet. **Déconnexion** la termine tout de suite.
 

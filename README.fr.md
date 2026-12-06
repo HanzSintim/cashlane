@@ -26,7 +26,7 @@ Ce dépôt est la **preuve de concept logicielle**. Tout le logiciel fonctionne 
 | Terminal de carte | Simulé seulement ; il faut le SDK du prestataire de paiement |
 | Électronique (LTspice, KiCad) | En pause volontairement jusqu'à la revue du logiciel |
 
-75 tests automatiques, tous réussis.
+77 tests automatiques, tous réussis.
 
 ## L'essayer en deux minutes
 
@@ -40,7 +40,7 @@ python -m venv .venv
 
 Ouvrez http://localhost:8400 pour l'écran client. Le panneau sombre à droite est le **simulateur matériel** : cliquez sur des billets et des pièces pour les « insérer », bloquez le rendu, videz le papier de l'imprimante, faites refuser la carte suivante.
 
-Ouvrez http://localhost:8400/operator pour l'écran du personnel. Au premier démarrage, un code PIN du personnel s'affiche dans la console (ou choisissez le vôtre avec `CASHLANE_STAFF_PIN` avant le premier démarrage).
+Ouvrez http://localhost:8400/operator pour l'écran du personnel. La console indique quel code PIN du personnel est en vigueur : un nouveau code s'affiche la première fois, ou choisissez le vôtre à tout moment avec `CASHLANE_STAFF_PIN`.
 
 Pour faire tourner les mêmes écrans sur les vrais pilotes reliés à du matériel émulé :
 
@@ -94,6 +94,6 @@ cashlane/            paquet Python (serveur, logique de caisse, pilotes)
 static/              écrans client et personnel (HTML, CSS, JavaScript)
 data/catalog.json    produits de démonstration (le seul fichier de données suivi)
 results/             résultats des simulations
-tests/               75 tests
+tests/               77 tests
 docs/                documentation en anglais ; docs/fr/ en français
 ```

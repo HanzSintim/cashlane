@@ -8,8 +8,8 @@ The staff screen is at `/operator` (for example http://localhost:8400/operator).
 
 Everything on the staff screen needs the staff PIN: the actions, and the live data itself (stock, takings, alerts, activity), which only starts flowing after sign in.
 
-* **First start:** if `CASHLANE_STAFF_PIN` is set (4 to 8 digits), that becomes the PIN. If not, a random 6 digit PIN is generated and printed **once** in the server console: `[cashlane] new staff PIN: ......`. Write it down.
-* The PIN is stored only as a salted hash in `data/staff.json`. Nobody can read it back from the file. To set a new PIN, stop the server, delete `data/staff.json`, set `CASHLANE_STAFF_PIN`, and start again.
+* **Which PIN:** the first line of the server console says it at every start. If `CASHLANE_STAFF_PIN` is set (4 to 8 digits), that is the PIN, replacing any stored one. If it is not set and no PIN exists yet, a random 6 digit PIN is created and printed: `[cashlane] new staff PIN: ......`. Write it down. Otherwise the stored PIN is kept.
+* The PIN is stored only as a salted hash in `data/staff.json`. Nobody can read it back from the file. To set a new PIN (or if you forgot it), stop the server and start it again with `CASHLANE_STAFF_PIN` set.
 * **Five wrong tries** lock sign in for one minute.
 * A sign in lasts one shift (8 hours) and is forgotten when the browser tab closes. **Sign out** ends it at once.
 

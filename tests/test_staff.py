@@ -24,6 +24,27 @@ def test_pin_is_stored_hashed_and_checked(tmp_path, monkeypatch):
     assert again.login(TEST_PIN) and not again.check(token)
 
 
+def test_a_pin_set_at_start_replaces_the_stored_one(tmp_path, monkeypatch, capsys):
+    monkeypatch.setenv("CASHLANE_STAFF_PIN", TEST_PIN)
+    StaffAuth(tmp_path / "staff.json")
+    monkeypatch.setenv("CASHLANE_STAFF_PIN", "246810")
+    auth = StaffAuth(tmp_path / "staff.json")
+    assert auth.login("246810") and auth.login(TEST_PIN) is None
+    assert "CASHLANE_STAFF_PIN" in capsys.readouterr().out
+
+
+def test_console_always_says_where_the_pin_comes_from(tmp_path, monkeypatch, capsys):
+    monkeypatch.delenv("CASHLANE_STAFF_PIN", raising=False)
+    StaffAuth(tmp_path / "staff.json")
+    first = capsys.readouterr().out
+    assert "new staff PIN: " in first
+    pin = first.split("new staff PIN: ")[1][:6]
+    auth = StaffAuth(tmp_path / "staff.json")      # restart, nothing set
+    again = capsys.readouterr().out
+    assert "unchanged" in again and pin not in again
+    assert auth.login(pin)
+
+
 def test_lockout_after_five_wrong_tries(tmp_path, monkeypatch):
     monkeypatch.setenv("CASHLANE_STAFF_PIN", TEST_PIN)
     auth = StaffAuth(tmp_path / "staff.json")

@@ -6,7 +6,7 @@
 .venv\Scripts\python -m pytest
 ```
 
-75 tests, environ 15 secondes. Les tests d'appareils font tourner les émulateurs 50 fois plus vite que le temps réel.
+77 tests, environ 15 secondes. Les tests d'appareils font tourner les émulateurs 50 fois plus vite que le temps réel.
 
 | Fichier | Tests | Ce qu'il prouve |
 | --- | --- | --- |
@@ -19,5 +19,5 @@
 | `test_printer.py` | 5 | Signe euro et coupe à travers l'émulateur, contenu du ticket anglais et largeur de 42 colonnes, ticket français par défaut (noms français, accents, 7,99 €), QR code du bon contenant le code, plus de papier qui lève une alerte et affiche le code à l'écran. |
 | `test_audit.py` | 3 | Chaîne valable qui continue après un redémarrage ; modification, suppression et déplacement détectés chacun à la bonne ligne ; journal cassé affiché sur l'écran du personnel. |
 | `test_recovery.py` | 4 | Coupure pendant le paiement en espèces (reprise et fin), pendant un paiement par carte (pas de nouvel essai silencieux, alerte, effacée par le personnel), pendant le rendu (bon pour la monnaie non confirmée, vente enregistrée), et après une vente terminée (rien à faire). |
-| `test_staff.py` | 5 | Code enregistré seulement sous forme d'empreinte et conservé au redémarrage, blocage après cinq essais, expiration des jetons, règles du code, points d'accès du personnel qui refusent un jeton absent ou faux pendant que le côté client reste ouvert, réponses et flux client sans stock ni recettes, flux du personnel qui refuse un mauvais jeton et accepte un bon. |
+| `test_staff.py` | 7 | Code enregistré seulement sous forme d'empreinte et conservé au redémarrage, code défini au démarrage qui remplace l'ancien, console qui indique à chaque démarrage d'où vient le code, blocage après cinq essais, expiration des jetons, règles du code, points d'accès du personnel qui refusent un jeton absent ou faux pendant que le côté client reste ouvert, réponses et flux client sans stock ni recettes, flux du personnel qui refuse un mauvais jeton et accepte un bon. |
 | `test_i18n.py` | 5 | Chaque message client trouvé dans le code a son français, les messages avec valeurs se traduisent, les alertes de panne se traduisent, chaque ligne d'activité d'une séquence chargée a son français, et la recherche trouve bien les messages. |
