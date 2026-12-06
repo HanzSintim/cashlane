@@ -102,6 +102,35 @@ def test_every_activity_line_has_french(tmp_path):
     assert not missing, missing
 
 
+def test_jam_log_tells_the_whole_story(tmp_path):
+    """The case a user found confusing: €10 for €5.40, payout jams."""
+    import asyncio
+    import shutil
+
+    from cashlane.devices import SimCardTerminal, SimCashAcceptor, SimDispenser
+    from cashlane.lane import Lane
+
+    shutil.copy(Path(__file__).resolve().parent.parent / "data" / "catalog.json", tmp_path / "catalog.json")
+
+    async def go():
+        lane = Lane(tmp_path, SimCashAcceptor(speed=0), SimDispenser(speed=0), SimCardTerminal(speed=0))
+        lane.session.items = [{"code": "T", "name": "Test", "name_fr": "Test", "price": 540, "qty": 1}]
+        await lane.pay_cash()
+        lane.dispenser.jam_next = True
+        await lane.acceptor.insert(1000)
+        await lane.acceptor.insert(1000)     # second note after the sale ended
+        return [e["text"] for e in lane.events]
+
+    lines = asyncio.run(go())
+    text = "\n".join(lines)
+    assert "€10 accepted" in text and "€4.60 change due" in text
+    assert "Change paid out: €" in text                      # what really came out
+    assert "Change stopped part way" in text and "not paid" in text
+    assert "given to the customer" in text                   # the voucher
+    assert "finished: total €5.40, paid €10.00 cash, change €" in text
+    assert "no cash payment open" in lines[-1]               # the late note, explained
+
+
 def test_found_the_messages():
     # Guard against the regex silently matching nothing.
     assert sum(1 for _ in customer_messages()) > 10

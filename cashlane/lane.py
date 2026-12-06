@@ -31,6 +31,11 @@ from .printer import EscPosPrinter, sale_receipt
 from .profiles import Profile
 
 VOUCHER_PREFIX = "CL-"
+
+
+def pieces_text(pieces: dict[int, int]) -> str:
+    """{200: 2, 10: 1} -> '2 × €2 + 1 × 10c'"""
+    return " + ".join(f"{n} × {label(d)}" for d, n in sorted(pieces.items(), reverse=True) if n)
 WHY_FR = {
     "change could not be paid": "monnaie non rendue",
     "refund could not be paid": "remboursement non rendu",
@@ -250,8 +255,8 @@ class Lane:
         v = {"code": code, "amount": amount, "why": why, "used": False, "issued": time.time()}
         self.vouchers[code] = v
         self._vouchers_path.write_text(json.dumps(self.vouchers, indent=1))
-        self._log(f"Voucher {code} issued for {fmt(amount)} ({why})", "warn",
-                  fr=f"Bon {code} émis pour {fmt_fr(amount)} ({WHY_FR.get(why, why)})")
+        self._log(f"Voucher {code} for {fmt(amount)} given to the customer ({why})", "warn",
+                  fr=f"Bon {code} de {fmt_fr(amount)} remis au client ({WHY_FR.get(why, why)})")
         return v
 
     # ------------------------------------------------------------------
@@ -333,8 +338,17 @@ class Lane:
                 where = self.inventory.deposit(denom)
                 s.cash_in.append(denom)
                 self.message = None
-                self._log(f"Took {label(denom)} into {where}",
-                          fr=f"{label(denom)} accepté, rangé dans {'le monnayeur' if where == 'recycler' else 'le coffre'}")
+                place_en = "kept for change" if where == "recycler" else "put in the cashbox"
+                place_fr = "gardé pour la monnaie" if where == "recycler" else "mis au coffre"
+                change = s.paid - s.total
+                if s.remaining:
+                    then_en, then_fr = f"{fmt(s.remaining)} still to pay", f"reste {fmt_fr(s.remaining)} à payer"
+                elif change > 0:
+                    then_en, then_fr = f"paid in full, {fmt(change)} change due", f"payé, {fmt_fr(change)} de monnaie à rendre"
+                else:
+                    then_en, then_fr = "paid in full, no change due", "payé, pas de monnaie à rendre"
+                self._log(f"{label(denom)} accepted ({place_en}): {then_en}",
+                          fr=f"{label(denom)} accepté ({place_fr}) : {then_fr}")
                 if s.remaining == 0:
                     await self._finish()
                 else:
@@ -343,8 +357,16 @@ class Lane:
 
     async def _on_reject(self, denom: int | None, reason: str) -> None:
         self._say(reason, "warn")
-        self._log(f"Returned {label(denom) if denom else 'unknown piece'}: {reason}", "warn",
-                  fr=f"Rendu {label(denom) if denom else 'pièce inconnue'} : {fr(reason)}")
+        what_en = label(denom) if denom else "Unrecognised piece"
+        what_fr = label(denom) if denom else "Pièce non reconnue"
+        if self.session.state != "cash":
+            # Say plainly why: nobody is paying cash at this moment.
+            self._log(f"{what_en} handed back: no cash payment open (it arrived after the sale ended "
+                      "or before paying started)", "warn",
+                      fr=f"{what_fr} rendu : aucun paiement en espèces en cours (arrivé après la fin "
+                         "de la vente ou avant le début du paiement)")
+        else:
+            self._log(f"{what_en} handed back: {reason}", "warn", fr=f"{what_fr} rendu : {fr(reason)}")
         await self.broadcast()
 
     async def _finish(self) -> None:
@@ -375,8 +397,33 @@ class Lane:
 
         s.state = "done"
         self._record()
-        self._log(f"Sale {s.id} done: {fmt(s.total)}", "ok", fr=f"Vente {s.id} terminée : {fmt_fr(s.total)}")
+        en, fr_ = self._sale_summary()
+        self._log(en, "ok", fr=fr_)
         await self._print_receipt()
+
+    def _sale_summary(self) -> tuple[str, str]:
+        """One line telling the whole sale: total, how it was paid, what came back."""
+        s = self.session
+        paid_en, paid_fr = [], []
+        if s.voucher_total:
+            paid_en.append(f"{fmt(s.voucher_total)} by voucher")
+            paid_fr.append(f"{fmt_fr(s.voucher_total)} par bon")
+        if s.cash_total:
+            paid_en.append(f"{fmt(s.cash_total)} cash")
+            paid_fr.append(f"{fmt_fr(s.cash_total)} en espèces")
+        if s.card_paid:
+            paid_en.append(f"{fmt(s.card_paid)} card")
+            paid_fr.append(f"{fmt_fr(s.card_paid)} par carte")
+        en = f"Sale {s.id} finished: total {fmt(s.total)}, paid {' + '.join(paid_en) or 'nothing'}"
+        fr_ = f"Vente {s.id} terminée : total {fmt_fr(s.total)}, payé {' + '.join(paid_fr) or 'rien'}"
+        given = value(s.change_given)
+        if given:
+            en += f", change {fmt(given)}"
+            fr_ += f", monnaie rendue {fmt_fr(given)}"
+        if s.voucher_out:
+            en += f", voucher {fmt(s.voucher_out['amount'])}"
+            fr_ += f", bon de {fmt_fr(s.voucher_out['amount'])}"
+        return en, fr_
 
     async def _print_receipt(self) -> None:
         if not self.printer:
@@ -411,11 +458,17 @@ class Lane:
         if undelivered:
             # Pieces that never left the hopper are still inside it.
             self.inventory.put_back(undelivered)
-            self._log(f"Dispenser fault: {self.dispenser.fault}", "error",
-                      fr=f"Panne du rendu : {fr_staff(self.dispenser.fault)}")
         for d, n in given.items():
             s.change_given[d] = s.change_given.get(d, 0) + n
         paid = value(given)
+        if paid:
+            self._log(f"Change paid out: {fmt(paid)} ({pieces_text(given)})",
+                      fr=f"Monnaie rendue : {fmt_fr(paid)} ({pieces_text(given)})")
+        if undelivered:
+            fault = self.dispenser.fault or "unknown fault"
+            missing = max(0, amount - paid)
+            self._log(f"Change stopped part way, {fmt(missing)} not paid: {fault}", "error",
+                      fr=f"Rendu arrêté en cours de route, {fmt_fr(missing)} non rendus : {fr_staff(fault)}")
         s.rounding_gift += max(0, paid - amount)
         return max(0, amount - paid)
 
@@ -534,8 +587,12 @@ class Lane:
                 await self._refresh_allowed()
                 await self.acceptor.enable()
                 self._say("Sorry for the wait. Your payment is still here: carry on.", "info")
-                what = f"Resumed cash payment of sale {old.id} ({fmt(old.cash_total)} already in)"
-                what_fr = f"Paiement en espèces de la vente {old.id} repris ({fmt_fr(old.cash_total)} déjà insérés)"
+                if old.cash_total:
+                    what = f"Resumed cash payment of sale {old.id} ({fmt(old.cash_total)} already in)"
+                    what_fr = f"Paiement en espèces de la vente {old.id} repris ({fmt_fr(old.cash_total)} déjà insérés)"
+                else:
+                    what = f"Resumed cash payment of sale {old.id} (nothing inserted yet)"
+                    what_fr = f"Paiement en espèces de la vente {old.id} repris (rien d'inséré pour l'instant)"
             elif old.state == "card":
                 # The card may or may not have been charged: staff must look.
                 old.state = "cash" if old.cash_in else "scanning"

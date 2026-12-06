@@ -43,6 +43,7 @@ PATTERNS = [
 STAFF_PATTERNS = [
     (r"Change payout: (.+)", None),  # prefix, translated around the inner text
     (r"Payout jammed at (\S+)", r"Rendu bloqué à \1"),
+    (r"Hopper (\S+) jammed", r"Le monnayeur \1 s'est bloqué"),
     (r"Hopper (\S+) stopped with (\d+) unpaid", r"Le monnayeur \1 s'est arrêté avec \2 pièces non rendues"),
     (r"Hopper (\S+) not answering \((.*)\)", r"Le monnayeur \1 ne répond pas (\2)"),
     (r"No hopper for (\S+)", r"Aucun monnayeur pour \1"),

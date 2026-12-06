@@ -8,7 +8,7 @@ coins per second.
 import asyncio
 import random
 
-from ..money import COINS, is_note
+from ..money import COINS, is_note, label
 from .base import CardTerminal, CashAcceptor, CashDispenser
 
 NOTE_VALIDATE_S = 0.6
@@ -95,7 +95,7 @@ class SimDispenser(CashDispenser):
         jam_at = len(queue) // 2 if self.jam_next else None
         for i, d in enumerate(queue):
             if i == jam_at:
-                self._fault = f"Payout jammed at {d}c"
+                self._fault = f"Hopper {label(d)} jammed"
                 self.jam_next = False
                 break
             await asyncio.sleep(PAYOUT_PER_PIECE_S * self.speed)
