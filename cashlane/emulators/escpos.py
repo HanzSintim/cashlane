@@ -11,7 +11,9 @@ class PrinterEmu:
         self.host_end, self._dev = PipeLink.pair()
         self.paper = True
         self.receipts: list[str] = []
-        self.qr_codes: list[str] = []
+        self.qr_codes: list[str] = []          # every QR ever printed
+        self.receipt_qr: list[list[str]] = []  # QR codes of each receipt, in order
+        self._page_qr: list[str] = []
         self._page: list[str] = []
         self._line = ""
         self._buf = bytearray()
@@ -48,7 +50,9 @@ class PrinterEmu:
                 n = b[i + 3] | b[i + 4] << 8
                 need = 5 + n
                 if len(b) >= i + need and b[i + 5:i + 8] == b"\x31\x50\x30":
-                    self.qr_codes.append(bytes(b[i + 8:i + need]).decode("ascii"))
+                    code = bytes(b[i + 8:i + need]).decode("ascii")
+                    self.qr_codes.append(code)
+                    self._page_qr.append(code)
                     self._page.append("[QR]")  # printed as its own block
             elif c == 0x1D and b[i + 1:i + 2] == b"V":            # GS V m n: cut
                 need = 4
@@ -73,4 +77,5 @@ class PrinterEmu:
             while self._page and not self._page[-1]:
                 self._page.pop()
             self.receipts.append("\n".join(self._page))
-        self._page, self._line = [], ""
+            self.receipt_qr.append(self._page_qr)
+        self._page, self._line, self._page_qr = [], "", []

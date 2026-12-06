@@ -11,12 +11,12 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, FastAPI, Header, HTTPException, WebSocket, WebSocketDisconnect
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from .devices import SimCardTerminal, SimCashAcceptor, SimDispenser
-from .lane import Lane, LaneError
+from .lane import VOUCHER_PREFIX, Lane, LaneError
 from .emulated import EmulatedMachine
 from .emulators.escpos import PrinterEmu
 from .printer import EscPosPrinter
@@ -226,7 +226,22 @@ async def sim_jam(body: Flag):
 @app.get("/api/sim/receipt")
 async def sim_receipt():
     return {"text": printer_emu.receipts[-1] if printer_emu.receipts else "",
+            "qr": printer_emu.receipt_qr[-1] if printer_emu.receipt_qr else [],
             "count": len(printer_emu.receipts), "paper": printer_emu.paper}
+
+
+@app.get("/api/qr.svg")
+async def qr_svg(code: str):
+    """A real, scannable QR code for a voucher, for printing on a laptop."""
+    if not code.startswith(VOUCHER_PREFIX) or len(code) > 32:
+        raise HTTPException(400, "not a voucher code")
+    import io
+
+    import qrcode
+    import qrcode.image.svg
+    buf = io.BytesIO()
+    qrcode.make(code, image_factory=qrcode.image.svg.SvgPathImage, box_size=10, border=2).save(buf)
+    return Response(buf.getvalue(), media_type="image/svg+xml")
 
 
 @app.post("/api/sim/paper")

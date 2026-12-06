@@ -66,6 +66,7 @@ const T = {
     simPaperOff: "Papier : vide",
     simScanner: "Scanner",
     simInsert: (x) => `Insérer ${x}`,
+    simPrint: "Imprimer ce ticket sur cet ordinateur",
   },
   en: {
     switchTo: "Français",
@@ -129,6 +130,7 @@ const T = {
     simPaperOff: "Paper: out",
     simScanner: "Scanner",
     simInsert: (x) => `Insert ${x}`,
+    simPrint: "Print this receipt on this computer",
   },
 };
 

@@ -1,5 +1,6 @@
 import { api, connect, esc, fmt as fmtEn, label, piece } from "./common.js";
 import { DEFAULT_LANG, getLang, pick, setLang, t } from "./i18n.js";
+import { printReceipt } from "./print.js";
 
 // French writes amounts as "7,99 €"; English as "€7.99".
 const fmt = (c) => getLang() === "fr"
@@ -254,13 +255,17 @@ function showPaper(on) {
 }
 
 let receiptsSeen = -1;
+let lastReceipt = null;
 async function refreshReceipt() {
   const r = await api("/api/sim/receipt");
   if (r.count !== receiptsSeen) {
     receiptsSeen = r.count;
+    lastReceipt = r;
     $("simReceipt").textContent = r.text;
+    $("simPrint").hidden = !r.text;
   }
 }
+$("simPrint").onclick = () => lastReceipt && printReceipt(lastReceipt.text, lastReceipt.qr);
 
 function renderSim() {
   if (S.session.state === "done") setTimeout(refreshReceipt, 300);

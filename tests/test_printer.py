@@ -79,6 +79,40 @@ def test_voucher_gets_a_scannable_qr_code(tmp_path):
     asyncio.run(go())
 
 
+def test_each_receipt_keeps_its_own_qr_codes(tmp_path):
+    async def go():
+        emu, lane = await rig(tmp_path)
+        await lane.scan("2000000000015")
+        await lane.pay_card()                        # no voucher
+        await lane.new_session()
+        await lane.scan("2000000000015")
+        await lane.pay_cash()
+        lane.dispenser.jam_next = True
+        await lane.acceptor.insert(1000)             # voucher
+        await settle()
+        assert emu.receipt_qr[0] == [] and emu.receipt_qr[1] == [lane.session.voucher_out["code"]]
+        await emu.stop()
+    asyncio.run(go())
+
+
+def test_qr_endpoint_draws_a_voucher_code(tmp_path, monkeypatch):
+    import importlib
+    import sys
+
+    from fastapi.testclient import TestClient
+    shutil.copy(CATALOG, tmp_path / "catalog.json")
+    monkeypatch.setenv("CASHLANE_DATA", str(tmp_path))       # never the real data folder
+    monkeypatch.setenv("CASHLANE_DEVICES", "simulated")
+    monkeypatch.setenv("CASHLANE_STAFF_PIN", "135790")
+    sys.modules.pop("cashlane.server", None)
+    server = importlib.import_module("cashlane.server")
+    with TestClient(server.app) as c:
+        r = c.get("/api/qr.svg", params={"code": "CL-1A2B3C4D"})
+        assert r.status_code == 200 and r.headers["content-type"].startswith("image/svg") and b"<svg" in r.content
+        assert c.get("/api/qr.svg", params={"code": "https://evil"}).status_code == 400
+    sys.modules.pop("cashlane.server", None)
+
+
 def test_paper_out_raises_an_alert_and_shows_the_voucher_code(tmp_path):
     async def go():
         emu, lane = await rig(tmp_path)
