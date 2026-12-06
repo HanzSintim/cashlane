@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CashLane · Démonstration 3D</title>
+  <link rel="stylesheet" href="/static/app.css?v=6">
+  <link rel="stylesheet" href="/static/demo.css?v=1">
+</head>
+<body class="demo">
+  <header class="bar">
+    <div class="brand">Cash<span>Lane</span> <span data-t="title3d">3D</span></div>
+    <div class="grow"></div>
+    <span class="dot" id="link" title="Connection"></span>
+    <button id="langToggle">English</button>
+    <a href="/" target="_blank"><button data-t="openKiosk"></button></a>
+    <a href="/operator" target="_blank"><button data-t="openStaff"></button></a>
+  </header>
+
+  <div class="demo-grid">
+    <section class="stage" id="stage">
+      <div class="world" id="world"></div>
+      <div class="views">
+        <button data-view="angle" data-t="viewAngle"></button>
+        <button data-view="front" data-t="viewFront"></button>
+        <button data-view="side" data-t="viewSide"></button>
+        <button data-view="inside" data-t="viewInside" id="insideBtn"></button>
+      </div>
+      <p class="stage-hint" data-t="dragHint"></p>
+    </section>
+
+    <aside class="panel">
+      <div class="tour card">
+        <div class="tour-head">
+          <h2 data-t="tourTitle"></h2>
+          <div class="tour-buttons">
+            <button class="primary" id="tourPlay" data-t="tourPlay"></button>
+            <button id="tourPause" data-t="tourPause" disabled></button>
+            <button id="tourNext" data-t="tourNext" disabled></button>
+            <button id="tourStop" data-t="tourStop" disabled></button>
+            <select id="tourSpeed">
+              <option value="1">1×</option>
+              <option value="1.5">1,5×</option>
+              <option value="2">2×</option>
+            </select>
+          </div>
+        </div>
+        <div class="tour-progress"><i id="tourBar"></i></div>
+      </div>
+
+      <div class="explain card">
+        <div class="step-label" id="stepLabel"></div>
+        <h3 id="explainTitle"></h3>
+        <p id="explainText"></p>
+      </div>
+
+      <div class="card controls">
+        <h3 data-t="basketTitle"></h3>
+        <div class="chips" id="products"></div>
+        <div class="row-btns">
+          <button class="primary" id="payCash" data-t="payCash"></button>
+          <button class="primary" id="payCard" data-t="payCard"></button>
+          <button id="cancelBtn" data-t="cancel"></button>
+          <button id="newBtn" data-t="newSale"></button>
+        </div>
+        <h3 data-t="walletTitle"></h3>
+        <div class="wallet" id="wallet"></div>
+        <div class="row-btns">
+          <button id="fakeBtn" data-t="fakeNote"></button>
+          <button id="voucherBtn" data-t="useVoucher" disabled></button>
+        </div>
+        <h3 data-t="problemsTitle"></h3>
+        <div class="row-btns">
+          <button id="jamBtn" data-t="jam"></button>
+          <button id="declineBtn"></button>
+          <button id="paperBtn"></button>
+          <button id="staffFixBtn" data-t="staffFix"></button>
+        </div>
+      </div>
+
+      <div class="card feed">
+        <h3 data-t="insideTitle"></h3>
+        <ul class="log" id="feed"></ul>
+      </div>
+    </aside>
+  </div>
+
+  <div class="overlay" id="receiptOverlay" hidden>
+    <div class="card receipt-card">
+      <pre id="receiptText"></pre>
+      <div class="qr-row" id="receiptQr"></div>
+      <div class="row-btns">
+        <button class="primary" id="printBtn" data-t="printReceipt"></button>
+        <button id="closeReceipt" data-t="close"></button>
+      </div>
+    </div>
+  </div>
+  <div id="toast"></div>
+  <script type="module" src="/static/demo.js?v=1"></script>
+</body>
+</html>

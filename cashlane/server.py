@@ -131,6 +131,25 @@ async def operator():
     return FileResponse(STATIC / "operator.html", headers=NO_CACHE)
 
 
+@app.get("/demo")
+async def demo():
+    """3D demonstration of the machine, driving the real lane."""
+    return FileResponse(STATIC / "demo.html", headers=NO_CACHE)
+
+
+# The simulator (its panel, /api/sim/* and the 3D demo) is open to anyone
+# who can reach the server, which is right for a demonstration but wrong
+# for a lane in a shop: set CASHLANE_SIMULATOR=off there.
+SIMULATOR = os.environ.get("CASHLANE_SIMULATOR", "on").lower() not in ("off", "0", "false", "no")
+
+
+@app.middleware("http")
+async def simulator_gate(request, call_next):
+    if not SIMULATOR and (request.url.path.startswith("/api/sim/") or request.url.path == "/demo"):
+        return Response(status_code=404)
+    return await call_next(request)
+
+
 @app.get("/api/state")
 async def state():
     return lane.customer_view()
@@ -255,6 +274,28 @@ async def sim_card(body: Flag):
     lane.card.mode = "approve" if body.on else "decline"
     await lane.broadcast()
     return lane.customer_view()
+
+
+@app.get("/api/sim/inside")
+async def sim_inside():
+    """What a demonstration shows inside the machine: hopper levels, cashbox,
+    faults and the latest activity lines."""
+    inv = lane.inventory.snapshot()
+    return {
+        "profile": inv["profile"],
+        "recyclers": inv["recyclers"],
+        "cashbox": inv["cashbox"],
+        "cashbox_value": inv["cashbox_value"],
+        "fault": lane.dispenser.fault,
+        "events": lane.events[-12:][::-1],
+        "log": {k: lane.log_status[k] for k in ("ok", "records")},
+    }
+
+
+@app.post("/api/sim/clear-fault")
+async def sim_clear_fault():
+    """The demonstration's stand in for a member of staff clearing a jam."""
+    return await run(lane.clear_fault())
 
 
 # staff -----------------------------------------------------------------

@@ -47,6 +47,7 @@ const T = {
     resets: "Cet écran se réinitialise dans quelques secondes.",
     // header and hardware simulator panel
     staffScreen: "Écran du personnel",
+    demo3d: "Démo 3D",
     simToggle: "Simulateur matériel",
     simTitle: "Simulateur matériel",
     simIntro: "Remplace le lecteur de billets, le monnayeur, les trémies de rendu et le terminal de carte en attendant le vrai matériel.",
@@ -111,6 +112,7 @@ const T = {
     newShop: "Start a new shop",
     resets: "This screen resets in a few seconds.",
     staffScreen: "Staff screen",
+    demo3d: "3D demo",
     simToggle: "Hardware simulator",
     simTitle: "Hardware simulator",
     simIntro: "Stands in for the note validator, coin validator, change hoppers and card reader until real parts are wired in.",
