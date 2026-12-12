@@ -2,6 +2,8 @@
 
 **English** · [Français](README.fr.md)
 
+[![tests](https://github.com/cLLeB/cashlane/actions/workflows/tests.yml/badge.svg)](https://github.com/cLLeB/cashlane/actions/workflows/tests.yml)
+
 A self checkout that takes cash as well as card.
 
 Most supermarket self checkouts are card only. Paying with notes and coins means queueing for a cashier. CashLane puts the cash handling into the self checkout itself, and adds three rules that existing machines do not have:
@@ -11,6 +13,17 @@ Most supermarket self checkouts are card only. Paying with notes and coins means
 3. **A fault never strands the customer.** If a jam or an empty hopper stops the change, the unpaid part is printed as a voucher with a QR code that any lane accepts.
 
 This repository is the **software proof of concept**. All the software runs today, against simulated devices and against byte level emulators of the real ones, so the hardware can be chosen and bought with evidence in hand.
+
+## What it looks like
+
+| | |
+| --- | --- |
+| ![The 3D demonstration: a self checkout driving the real lane](docs/img/demo-3d.jpg) | ![Inside view: change hoppers filling and emptying live](docs/img/demo-inside.jpg) |
+| **3D demonstration** (`/demo`): the machine driven by the real lane, with a guided tour | **Inside view**: each change hopper follows the real coin count |
+| ![Customer screen paying cash](docs/img/customer-screen.jpg) | ![Receipt with a change voucher and its QR code](docs/img/voucher-receipt.jpg) |
+| **Customer screen**: what the machine can take right now, in colour; the rest greyed out | **After a jam**: the missing change becomes a voucher with a real QR code |
+| ![Staff screen](docs/img/staff-screen.jpg) | |
+| **Staff screen** (PIN): change levels, cashbox, alerts, sealed log, activity | |
 
 ## Status
 
@@ -34,6 +47,8 @@ This repository is the **software proof of concept**. All the software runs toda
 You need Python 3.12 on Windows (the commands below; Linux and macOS work with `.venv/bin/python`).
 
 ```
+git clone https://github.com/cLLeB/cashlane.git
+cd cashlane
 python -m venv .venv
 .venv\Scripts\pip install -r requirements.txt
 .venv\Scripts\python -m cashlane.server

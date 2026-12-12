@@ -2,14 +2,18 @@
 
 [English](../00-start-here.md) · **Français**
 
-Ce guide vous emmène de zéro jusqu'à avoir essayé chaque partie de CashLane sur cet ordinateur. Les commandes sont pour **PowerShell** sous Windows.
+Ce guide vous emmène de zéro jusqu'à avoir essayé chaque partie de CashLane sur votre ordinateur. Les commandes sont pour **PowerShell** sous Windows ; sous Linux ou macOS, utilisez `.venv/bin/python` au lieu de `.venv\Scripts\python`.
 
 ## 1. Installation, une seule fois
 
-Ouvrez PowerShell dans le dossier du projet :
+Il faut Python 3.12 et git. Récupérez le code et entrez dans son dossier :
 
 ```powershell
-cd C:\Users\kyere\Documents\codes\cashlane
+git clone https://github.com/cLLeB/cashlane.git
+```
+
+```powershell
+cd cashlane
 ```
 
 Créez l'environnement Python et installez ce dont CashLane a besoin (seulement la première fois) :
@@ -50,15 +54,6 @@ $env:CASHLANE_DEVICES = "emulated"; .venv\Scripts\python -m cashlane.server
 
 Même adresse, http://localhost:8400. Pour revenir à l'option A dans la même fenêtre, lancez d'abord `$env:CASHLANE_DEVICES = "simulated"`, ou ouvrez une nouvelle fenêtre PowerShell.
 
-### Depuis l'application Claude
-
-Cet espace de travail a deux entrées de lancement dans `codes\.claude\launch.json` : vous pouvez demander à Claude de « lancer cashlane » et il s'ouvre dans le navigateur intégré de l'application.
-
-| Entrée | Mode | Adresse |
-| --- | --- | --- |
-| `cashlane` | simulé (option A) | http://localhost:8400 |
-| `cashlane-emulated` | émulé (option B), avec un code PIN de test défini dans ce fichier | http://localhost:8401 |
-
 ### Le code PIN du personnel
 
 À chaque démarrage, la première ligne du serveur indique quel code PIN du personnel est en vigueur. La toute première fois, il en crée un :
@@ -70,7 +65,7 @@ Cet espace de travail a deux entrées de lancement dans `codes\.claude\launch.js
 Notez ce code. Aux démarrages suivants, la console affiche `staff PIN: unchanged`. Pour choisir votre propre code, à tout moment, démarrez le serveur ainsi ; il remplace le code enregistré :
 
 ```powershell
-$env:CASHLANE_STAFF_PIN = "246810"; .venv\Scripts\python -m cashlane.server
+$env:CASHLANE_STAFF_PIN = "731905"; .venv\Scripts\python -m cashlane.server
 ```
 
 La console affiche alors `staff PIN: the one you set in CASHLANE_STAFF_PIN`. Code oublié ? Faites de même avec un nouveau code.
@@ -237,7 +232,7 @@ Définissez ces réglages dans la même fenêtre PowerShell avant de démarrer, 
 | --- | --- | --- |
 | `CASHLANE_DEVICES` | `emulated` | Vrais pilotes sur matériel émulé (option B). |
 | `CASHLANE_PROFILE` | `nv9_6_hoppers_roundup` | Configuration matérielle à utiliser. Les noms sont dans [gestion des espèces](05-gestion-especes.md#profils-matériels). |
-| `CASHLANE_STAFF_PIN` | `246810` | Code PIN du personnel ; remplace le code enregistré au démarrage. |
+| `CASHLANE_STAFF_PIN` | `731905` | Code PIN du personnel ; remplace le code enregistré au démarrage. |
 | `CASHLANE_DATA` | `C:\cashlane-data` | Ranger les données de la machine ailleurs (copiez d'abord `catalog.json`). |
 | `PORT` | `8500` | Utiliser un autre port. |
 | `CASHLANE_SIMULATOR` | `off` | Retire les points d'accès du simulateur et la démo 3D. À utiliser pour une caisse dans un vrai magasin. |

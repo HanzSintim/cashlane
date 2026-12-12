@@ -2,14 +2,18 @@
 
 **English** · [Français](fr/00-pour-commencer.md)
 
-This guide takes you from nothing to having tried every part of CashLane on this computer. Commands are for **PowerShell** on Windows.
+This guide takes you from nothing to having tried every part of CashLane on your computer. Commands are for **PowerShell** on Windows; on Linux or macOS use `.venv/bin/python` instead of `.venv\Scripts\python`.
 
 ## 1. One time setup
 
-Open PowerShell in the project folder:
+You need Python 3.12 and git. Get the code and go into its folder:
 
 ```powershell
-cd C:\Users\kyere\Documents\codes\cashlane
+git clone https://github.com/cLLeB/cashlane.git
+```
+
+```powershell
+cd cashlane
 ```
 
 Create the Python environment and install what CashLane needs (only the first time):
@@ -50,15 +54,6 @@ $env:CASHLANE_DEVICES = "emulated"; .venv\Scripts\python -m cashlane.server
 
 Same address, http://localhost:8400. To go back to option A in the same window, run `$env:CASHLANE_DEVICES = "simulated"` first, or open a new PowerShell window.
 
-### From the Claude desktop app
-
-This workspace has two launch entries in `codes\.claude\launch.json`, so you can ask Claude to "start cashlane" and it opens in the app's browser pane:
-
-| Entry | Mode | Address |
-| --- | --- | --- |
-| `cashlane` | simulated (option A) | http://localhost:8400 |
-| `cashlane-emulated` | emulated (option B), with a test staff PIN set in that file | http://localhost:8401 |
-
 ### The staff PIN
 
 Every time the server starts, its first line says which staff PIN is in use. The very first time, it creates one:
@@ -70,7 +65,7 @@ Every time the server starts, its first line says which staff PIN is in use. The
 Write it down. Later starts say `staff PIN: unchanged`. To choose your own PIN, at any time, start the server like this; it replaces whatever PIN was stored:
 
 ```powershell
-$env:CASHLANE_STAFF_PIN = "246810"; .venv\Scripts\python -m cashlane.server
+$env:CASHLANE_STAFF_PIN = "731905"; .venv\Scripts\python -m cashlane.server
 ```
 
 The console then says `staff PIN: the one you set in CASHLANE_STAFF_PIN`. Forgot the PIN? Do the same with a new one.
@@ -237,7 +232,7 @@ Set them in the same PowerShell window before starting, as `$env:NAME = "value"`
 | --- | --- | --- |
 | `CASHLANE_DEVICES` | `emulated` | Real drivers on emulated hardware (option B). |
 | `CASHLANE_PROFILE` | `nv9_6_hoppers_roundup` | Which hardware build to run. Names in [cash handling](05-cash-handling.md#hardware-profiles). |
-| `CASHLANE_STAFF_PIN` | `246810` | Staff PIN; replaces the stored one at start. |
+| `CASHLANE_STAFF_PIN` | `731905` | Staff PIN; replaces the stored one at start. |
 | `CASHLANE_DATA` | `C:\cashlane-data` | Keep the machine's data somewhere else (copy `catalog.json` there first). |
 | `PORT` | `8500` | Use another port. |
 | `CASHLANE_SIMULATOR` | `off` | Removes the simulator panel's endpoints and the 3D demo. Use it for a lane in a real shop. |

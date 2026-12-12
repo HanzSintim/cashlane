@@ -27,9 +27,9 @@ def test_pin_is_stored_hashed_and_checked(tmp_path, monkeypatch):
 def test_a_pin_set_at_start_replaces_the_stored_one(tmp_path, monkeypatch, capsys):
     monkeypatch.setenv("CASHLANE_STAFF_PIN", TEST_PIN)
     StaffAuth(tmp_path / "staff.json")
-    monkeypatch.setenv("CASHLANE_STAFF_PIN", "246810")
+    monkeypatch.setenv("CASHLANE_STAFF_PIN", "731905")
     auth = StaffAuth(tmp_path / "staff.json")
-    assert auth.login("246810") and auth.login(TEST_PIN) is None
+    assert auth.login("731905") and auth.login(TEST_PIN) is None
     assert "CASHLANE_STAFF_PIN" in capsys.readouterr().out
 
 

@@ -2,6 +2,8 @@
 
 [English](README.md) · **Français**
 
+[![tests](https://github.com/cLLeB/cashlane/actions/workflows/tests.yml/badge.svg)](https://github.com/cLLeB/cashlane/actions/workflows/tests.yml)
+
 Une caisse automatique qui accepte les espèces en plus de la carte.
 
 La plupart des caisses automatiques des supermarchés n'acceptent que la carte. Pour payer en billets et en pièces, il faut faire la queue à une caisse tenue par un employé. CashLane intègre la gestion des espèces directement dans la caisse automatique, avec trois règles que les machines actuelles n'ont pas :
@@ -11,6 +13,17 @@ La plupart des caisses automatiques des supermarchés n'acceptent que la carte. 
 3. **Une panne ne bloque jamais le client.** Si un bourrage ou une trémie vide empêche le rendu, la partie non rendue est imprimée sous forme de bon avec un QR code, accepté à n'importe quelle caisse.
 
 Ce dépôt est la **preuve de concept logicielle**. Tout le logiciel fonctionne aujourd'hui, avec des appareils simulés et avec des émulateurs octet par octet des vrais appareils, pour que le matériel puisse être choisi et acheté sur des preuves.
+
+## Aperçu
+
+| | |
+| --- | --- |
+| ![La démonstration 3D : une caisse automatique qui pilote la vraie caisse](docs/img/demo-3d.jpg) | ![Vue intérieure : les trémies de rendu se remplissent et se vident en direct](docs/img/demo-inside.jpg) |
+| **Démonstration 3D** (`/demo`) : la machine pilotée par la vraie caisse, avec visite guidée | **Vue intérieure** : chaque trémie suit le vrai nombre de pièces |
+| ![Écran client pendant un paiement en espèces](docs/img/customer-screen.jpg) | ![Ticket avec un bon de monnaie et son QR code](docs/img/voucher-receipt.jpg) |
+| **Écran client** : ce que la machine accepte en ce moment, en couleur ; le reste grisé | **Après un bourrage** : la monnaie manquante devient un bon avec un vrai QR code |
+| ![Écran du personnel](docs/img/staff-screen.jpg) | |
+| **Écran du personnel** (code PIN) : niveaux de monnaie, coffre, alertes, journal scellé, activité | |
 
 ## État
 
@@ -34,6 +47,8 @@ Ce dépôt est la **preuve de concept logicielle**. Tout le logiciel fonctionne 
 Il faut Python 3.12 sous Windows (voici les commandes ; sous Linux et macOS, utilisez `.venv/bin/python`).
 
 ```
+git clone https://github.com/cLLeB/cashlane.git
+cd cashlane
 python -m venv .venv
 .venv\Scripts\pip install -r requirements.txt
 .venv\Scripts\python -m cashlane.server
