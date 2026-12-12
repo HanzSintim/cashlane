@@ -1,6 +1,6 @@
 """Studies built on the day simulation, to support the hardware decision.
 
-    python -m cashlane.studies --days 10 --out results/studies.json
+    python -m cashlane.studies --days 10 --out results/my_studies.json
 
 1. Cash share: does the answer change if 20% or 60% of customers pay cash?
 2. Float size: how big must the €2 and €1 hoppers be for a whole day
@@ -114,7 +114,8 @@ async def main_async(days: int) -> dict:
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("--days", type=int, default=10)
-    p.add_argument("--out", type=Path, default=Path("results/studies.json"))
+    # Reruns go to their own file so the published results/studies.json stays put.
+    p.add_argument("--out", type=Path, default=Path("results/my_studies.json"))
     args = p.parse_args()
     t0 = time.perf_counter()
     out = asyncio.run(main_async(args.days))

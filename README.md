@@ -108,7 +108,7 @@ Five hardware builds, 20 trading days each, 300 simulated customers a day, throu
 .venv\Scripts\python -m cashlane.studies --days 3
 ```
 
-Share of cash customers, size of the coin hoppers, payout jams and time per customer. About a minute with `--days 3` (the published results use 10).
+Share of cash customers, size of the coin hoppers, payout jams and time per customer. About a minute with `--days 3` (the published results use 10). Your runs are saved to `results/my_studies.json`, so the published `results/studies.json` stays as it is.
 
 ### 7. Where to give feedback
 

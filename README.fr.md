@@ -108,7 +108,7 @@ Cinq configurations matérielles, 20 jours chacune, 300 clients simulés par jou
 .venv\Scripts\python -m cashlane.studies --days 3
 ```
 
-Part de clients espèces, taille des trémies, bourrages du rendu et temps par client. Environ une minute avec `--days 3` (les résultats publiés utilisent 10).
+Part de clients espèces, taille des trémies, bourrages du rendu et temps par client. Environ une minute avec `--days 3` (les résultats publiés utilisent 10). Vos essais sont enregistrés dans `results/my_studies.json` : le fichier publié `results/studies.json` ne change pas.
 
 ### 7. Pour donner votre avis
 
