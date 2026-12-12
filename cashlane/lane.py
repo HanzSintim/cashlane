@@ -32,6 +32,15 @@ from .profiles import Profile
 
 VOUCHER_PREFIX = "CL-"
 
+# What the lane is busy doing, in words a customer understands.
+BUSY_EN = {
+    "scanning": "the basket is still open",
+    "cash": "a cash payment is in progress",
+    "card": "a card payment is in progress",
+    "dispensing": "change is being paid out",
+    "done": "this sale is finished",
+}
+
 
 def pieces_text(pieces: dict[int, int]) -> str:
     """{200: 2, 10: 1} -> '2 × €2 + 1 × 10c'"""
@@ -142,7 +151,7 @@ class Lane:
 
     def _require(self, *states: str) -> None:
         if self.session.state not in states:
-            raise LaneError(f"Not possible while {self.session.state}")
+            raise LaneError(f"Not possible right now: {BUSY_EN[self.session.state]}.")
 
     # ------------------------------------------------------------------
     # live updates
@@ -497,7 +506,7 @@ class Lane:
                           fr=f"Vente {s.id} annulée, {fmt_fr(refund)} remboursés")
                 await self._print_receipt()
             else:
-                raise LaneError(f"Cannot cancel while {s.state}")
+                raise LaneError(f"Cannot cancel right now: {BUSY_EN[s.state]}.")
         await self.broadcast()
 
     async def set_lang(self, lang: str) -> None:

@@ -28,8 +28,9 @@ def test_messages_with_values_have_french():
         "Card declined. Try again, or use another way to pay.",
         "Coin returned (validator code 17).",
         "Printer problem: please note your voucher code CL-AB12CD34.",
-        "Not possible while card",
-        "Cannot cancel while dispensing",
+        "Not possible right now: a cash payment is in progress.",
+        "Not possible right now: this sale is finished.",
+        "Cannot cancel right now: change is being paid out.",
     ]
     for s in samples:
         assert has_french(s), s
@@ -51,6 +52,8 @@ def test_staff_fault_alerts_have_french():
     for s in samples:
         assert fr_staff(s) != s, s
     assert fr_staff("Change payout: Hopper €2 stopped with 3 unpaid").startswith("Rendu de monnaie : Le monnayeur €2")
+    assert fr_staff("Hopper €2 stopped with 1 unpaid").endswith("avec 1 pièce non rendue")
+    assert fr_staff("Hopper €2 stopped with 3 unpaid").endswith("avec 3 pièces non rendues")
 
 
 def test_every_activity_line_has_french(tmp_path):

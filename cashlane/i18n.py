@@ -34,8 +34,14 @@ PATTERNS = [
     (r"Card declined\. Try again, or use another way to pay\.", r"Carte refusée. Réessayez ou payez autrement."),
     (r"Coin returned \(validator code (\d+)\)\.", r"Pièce rendue (code du monnayeur \1)."),
     (r"Printer problem: please note your voucher code (\S+)\.", r"Problème d'imprimante : notez votre code de bon \1."),
-    (r"Not possible while (\w+)", r"Impossible pour le moment (\1)"),
-    (r"Cannot cancel while (\w+)", r"Annulation impossible pour le moment (\1)"),
+    (r"Not possible right now: the basket is still open\.", r"Impossible pour le moment : le panier est encore ouvert."),
+    (r"Not possible right now: a cash payment is in progress\.", r"Impossible pour le moment : un paiement en espèces est en cours."),
+    (r"Not possible right now: a card payment is in progress\.", r"Impossible pour le moment : un paiement par carte est en cours."),
+    (r"Not possible right now: change is being paid out\.", r"Impossible pour le moment : la monnaie est en train d'être rendue."),
+    (r"Not possible right now: this sale is finished\.", r"Impossible pour le moment : cette vente est terminée."),
+    (r"Cannot cancel right now: a card payment is in progress\.", r"Annulation impossible pour le moment : un paiement par carte est en cours."),
+    (r"Cannot cancel right now: change is being paid out\.", r"Annulation impossible pour le moment : la monnaie est en train d'être rendue."),
+    (r"Cannot cancel right now: this sale is finished\.", r"Annulation impossible pour le moment : cette vente est terminée."),
 ]
 
 
@@ -71,6 +77,11 @@ def fr_staff(text: str) -> str:
     m = re.fullmatch(r"Change payout: (.+)", text)
     if m:
         return "Rendu de monnaie : " + fr_staff(m.group(1))
+    m = re.fullmatch(r"Hopper (\S+) stopped with (\d+) unpaid", text)
+    if m:
+        n = int(m.group(2))
+        pieces = "pièce non rendue" if n == 1 else "pièces non rendues"
+        return f"Le monnayeur {m.group(1)} s'est arrêté avec {n} {pieces}"
     for pattern, repl in STAFF_PATTERNS[1:]:
         if re.fullmatch(pattern, text):
             return re.sub(pattern, repl, text)
