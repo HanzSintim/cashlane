@@ -42,33 +42,77 @@ Ce dépôt est la **preuve de concept logicielle**. Tout le logiciel fonctionne 
 
 82 tests automatiques, tous réussis.
 
-## L'essayer en deux minutes
+## La passer en revue en 15 minutes
 
-Il faut Python 3.12 sous Windows (voici les commandes ; sous Linux et macOS, utilisez `.venv/bin/python`).
+Tout tourne sur votre propre ordinateur, sans matériel. Il faut **Python 3.12** et **git**.
 
-```
+### 1. Récupérer et installer (2 minutes)
+
+Windows (PowerShell) :
+
+```powershell
 git clone https://github.com/cLLeB/cashlane.git
 cd cashlane
 python -m venv .venv
 .venv\Scripts\pip install -r requirements.txt
+```
+
+macOS ou Linux :
+
+```bash
+git clone https://github.com/cLLeB/cashlane.git
+cd cashlane
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+```
+
+Sous macOS ou Linux, écrivez `.venv/bin/python` partout où cette page indique `.venv\Scripts\python`.
+
+### 2. Vérifier que tout marche (1 minute)
+
+```powershell
+.venv\Scripts\python -m pytest
+```
+
+Les 82 tests doivent réussir. Ils couvrent le calcul de la monnaie, chaque moyen de paiement, les bourrages, les coupures de courant, le journal des ventes scellé, le code PIN du personnel, les deux langues, et les pilotes d'appareils qui échangent de vrais octets de protocole avec des appareils émulés. Les mêmes tests tournent sur GitHub à chaque changement (le badge en haut).
+
+### 3. Démarrer et regarder la visite guidée (5 minutes)
+
+```powershell
 .venv\Scripts\python -m cashlane.server
 ```
 
-Ouvrez http://localhost:8400 pour l'écran client. Le panneau sombre à droite est le **simulateur matériel** : cliquez sur des billets et des pièces pour les « insérer », bloquez le rendu, videz le papier de l'imprimante, faites refuser la carte suivante.
+Laissez cette fenêtre ouverte (Ctrl+C l'arrête). Sa première ligne affiche un **code PIN du personnel** : notez le chiffre pour l'étape 5.
 
-Ouvrez http://localhost:8400/demo pour la **démonstration 3D** : une caisse automatique en 3D qui pilote la vraie caisse, avec une visite guidée de chaque fonction.
+Ouvrez **http://localhost:8400/demo** et appuyez sur **Lancer la visite**. Une caisse automatique en 3D joue chaque fonction toute seule en expliquant chaque étape : espèces avec monnaie, argent refusé parce que la machine ne pourrait pas rendre, bourrage transformé en bon, bon réutilisé, espèces puis carte, carte refusée, ticket. Faites glisser pour tourner la machine, **Voir l'intérieur** montre les trémies de pièces en direct, et un clic sur le ticket permet de l'imprimer.
 
-Ouvrez http://localhost:8400/operator pour l'écran du personnel. La console indique quel code PIN du personnel est en vigueur : un nouveau code s'affiche la première fois, ou choisissez le vôtre à tout moment avec `CASHLANE_STAFF_PIN`.
+### 4. À vous d'essayer (3 minutes)
 
-Pour faire tourner les mêmes écrans sur les vrais pilotes reliés à du matériel émulé :
+Ouvrez **http://localhost:8400**, l'écran client. Scannez quelques articles (boutons du panneau sombre à droite), payez en espèces, et cliquez sur les billets et pièces de ce panneau pour les insérer. Essayez **Bloquer le prochain rendu** avant d'insérer un gros billet, puis payez de nouveau : les billets que la machine ne peut pas rendre sont grisés et refusés.
+
+### 5. Voir le côté personnel (1 minute)
+
+Ouvrez **http://localhost:8400/operator** et entrez le code PIN de l'étape 3 : niveaux de monnaie, coffre, alertes, journal des ventes scellé, et le récit de tout ce que la machine a fait.
+
+### 6. Vérifier les simulations derrière le choix du matériel (3 minutes)
+
+Les résultats complets sont déjà dans `results/` et expliqués dans [la simulation](docs/fr/04-simulation.md). Pour les relancer (arrêtez d'abord le serveur, ou utilisez une deuxième fenêtre) :
 
 ```powershell
-$env:CASHLANE_DEVICES = "emulated"; .venv\Scripts\python -m cashlane.server
+.venv\Scripts\python -m cashlane.daysim --days 20 --refill-every 25
 ```
 
-Lancez les tests avec `.venv\Scripts\python -m pytest`.
+Cinq configurations matérielles, 20 jours chacune, 300 clients simulés par jour, à travers le vrai code de la caisse. Affiche, par configuration, combien de clients espèces ont été refusés, combien ont dû finir par carte, les bons, le coût de l'arrondi et les recharges du personnel. Environ deux minutes.
 
-**Nouveau ? Lisez [Pour commencer](docs/fr/00-pour-commencer.md)** : le lancement sur cet ordinateur, la visite de chaque partie des deux écrans et une liste de choses à essayer (un bourrage transformé en bon, une coupure pendant un paiement, un journal falsifié, et plus).
+```powershell
+.venv\Scripts\python -m cashlane.studies --days 3
+```
+
+Part de clients espèces, taille des trémies, bourrages du rendu et temps par client. Environ une minute avec `--days 3` (les résultats publiés utilisent 10).
+
+### 7. Pour donner votre avis
+
+Ce qui n'est pas encore fait, et ce qui n'est pas confirmé, est listé dans [limites et suite](docs/fr/11-limites-et-suite.md). Pour chaque détail, voir la documentation plus bas, en commençant par [Pour commencer](docs/fr/00-pour-commencer.md).
 
 ## Documentation
 

@@ -42,33 +42,77 @@ This repository is the **software proof of concept**. All the software runs toda
 
 82 automated tests, all passing.
 
-## Try it in two minutes
+## Review it in 15 minutes
 
-You need Python 3.12 on Windows (the commands below; Linux and macOS work with `.venv/bin/python`).
+Everything runs on your own computer, no hardware needed. You need **Python 3.12** and **git**.
 
-```
+### 1. Get it and install it (2 minutes)
+
+Windows (PowerShell):
+
+```powershell
 git clone https://github.com/cLLeB/cashlane.git
 cd cashlane
 python -m venv .venv
 .venv\Scripts\pip install -r requirements.txt
+```
+
+macOS or Linux:
+
+```bash
+git clone https://github.com/cLLeB/cashlane.git
+cd cashlane
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+```
+
+On macOS or Linux, write `.venv/bin/python` wherever this page says `.venv\Scripts\python`.
+
+### 2. Check that it works (1 minute)
+
+```powershell
+.venv\Scripts\python -m pytest
+```
+
+All 82 tests should pass. They cover the change calculation, every way of paying, jams, power cuts, the sealed sales log, the staff PIN, both languages, and the device drivers talking real protocol bytes to emulated devices. The same tests run on GitHub at every change (the badge at the top).
+
+### 3. Start it and watch the guided tour (5 minutes)
+
+```powershell
 .venv\Scripts\python -m cashlane.server
 ```
 
-Open http://localhost:8400 for the customer screen. The dark panel on the right is the **hardware simulator**: click notes and coins to "insert" them, jam the change, run out of receipt paper, decline the next card.
+Leave that window open (Ctrl+C stops it). Its first line prints a **staff PIN**: note it for step 5.
 
-Open http://localhost:8400/demo for the **3D demonstration**: a 3D self checkout driving the real lane, with a guided tour of every feature.
+Open **http://localhost:8400/demo** and press **Lancer la visite** (the **English** button switches language). A 3D self checkout plays every feature by itself, explaining each step: cash with change, money refused because the machine could not give change, a jam turned into a voucher, the voucher used again, cash then card, a declined card, the receipt. Drag to turn the machine, **Voir l'intérieur** shows the coin hoppers live, and clicking the receipt lets you print it.
 
-Open http://localhost:8400/operator for the staff screen. The console says which staff PIN is in use: a new one is printed the first time, or set your own any time with `CASHLANE_STAFF_PIN`.
+### 4. Try it yourself (3 minutes)
 
-To run the same screens on the real device drivers talking to emulated hardware:
+Open **http://localhost:8400**, the customer screen. Scan a few items (buttons in the dark panel on the right), pay with cash, and click notes and coins in that panel to insert them. Try **Bloquer le prochain rendu** (jam the next payout) before inserting a large note, then pay again: notes the machine cannot change are greyed out and refused.
+
+### 5. Look at the staff side (1 minute)
+
+Open **http://localhost:8400/operator** and enter the staff PIN from step 3: change levels, cashbox, alerts, the sealed sales log, and a plain account of everything the machine did.
+
+### 6. Check the simulations behind the hardware choice (3 minutes)
+
+The results of the full runs are already in `results/` and explained in [the day simulation](docs/04-day-simulation.md). To rerun them (stop the server first, or use a second window):
 
 ```powershell
-$env:CASHLANE_DEVICES = "emulated"; .venv\Scripts\python -m cashlane.server
+.venv\Scripts\python -m cashlane.daysim --days 20 --refill-every 25
 ```
 
-Run the tests with `.venv\Scripts\python -m pytest`.
+Five hardware builds, 20 trading days each, 300 simulated customers a day, through the real checkout code. Prints, per build, how many cash customers were refused, how many had to finish by card, vouchers, rounding cost and staff top ups. About two minutes.
 
-**New here? Read [Start here](docs/00-start-here.md)**: launching it on this computer, a tour of every part of both screens, and a list of things to try (a jam turned into a voucher, a power cut mid payment, a tampered log, and more).
+```powershell
+.venv\Scripts\python -m cashlane.studies --days 3
+```
+
+Share of cash customers, size of the coin hoppers, payout jams and time per customer. About a minute with `--days 3` (the published results use 10).
+
+### 7. Where to give feedback
+
+What it does not do yet, and what is not confirmed, is listed in [limits and next steps](docs/11-limits-and-next-steps.md). For every detail, see the documentation below, starting with [Start here](docs/00-start-here.md).
 
 ## Documentation
 
