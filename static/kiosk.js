@@ -17,6 +17,13 @@ let doneTimer = null;
 
 const act = (path, body) => api(path, body ?? {}).catch((e) => toast(pick(e.message, e.fr), "error"));
 const itemName = (i) => pick(i.name, i.name_fr);
+const fmtWeight = (g) => {
+  if (Math.abs(g) >= 1000) {
+    const kg = (g / 1000).toFixed(2);
+    return (getLang() === "fr" ? kg.replace(".", ",") : kg) + " kg";
+  }
+  return `${g} g`;
+};
 
 function toast(text, level = "info") {
   const el = $("toast");
@@ -34,6 +41,7 @@ function buildScanning() {
     <section class="card basket">
       <h2>${t("basket")}</h2>
       <div class="lines" id="lines"></div>
+      <div class="scale-bar" id="scaleBar" hidden></div>
       <div class="total-row"><span>${t("total")}</span><span class="amount num" id="total"></span></div>
     </section>
     <section class="side">
@@ -66,7 +74,7 @@ function updateScanning() {
   $("lines").innerHTML = s.items.length || s.vouchers_in.length
     ? s.items.map((i) => `
         <div class="line">
-          <div>${esc(itemName(i))}<div class="muted num">${fmt(i.price)} ${t("each")}</div></div>
+          <div>${esc(itemName(i))}<div class="muted num">${fmt(i.price)} ${t("each")}${i.weight_g ? ` · ${fmtWeight(i.weight_g * i.qty)}` : ""}</div></div>
           <div class="qty">
             <button data-q="${esc(i.code)}" data-d="-1">−</button>
             <span class="num">${i.qty}</span>
@@ -81,13 +89,38 @@ function updateScanning() {
     const item = s.items.find((i) => i.code === b.dataset.q);
     act("/api/qty", { code: item.code, qty: item.qty + Number(b.dataset.d) });
   }));
+
+  const scale = s.scale;
+  const scaleBar = $("scaleBar");
+  if (scale && scale.enabled) {
+    const labelByStatus = {
+      ok: t("scaleOk"),
+      missing: t("scaleMissing"),
+      unexpected: t("scaleUnexpected"),
+      fault: t("scaleFault"),
+    };
+    const showOwnBag = !s.items.length && !scale.fault && scale.measured_g > 0 && scale.measured_g <= 500;
+    scaleBar.hidden = false;
+    scaleBar.className = `scale-bar status-${scale.status}`;
+    scaleBar.innerHTML = `
+      <div class="scale-meta">
+        <span class="scale-state">${esc(t("scaleTitle"))} · ${esc(labelByStatus[scale.status] || scale.status)}</span>
+        <span class="muted num">${esc(t("scaleMeasured"))}: ${fmtWeight(scale.measured_g)} / ${esc(t("scaleExpected"))}: ${fmtWeight(scale.expected_g)}</span>
+      </div>
+      ${showOwnBag ? `<button id="ownBag">${esc(t("ownBag"))}</button>` : ""}`;
+    $("ownBag") && ($("ownBag").onclick = () => act("/api/scale/own-bag"));
+  } else {
+    scaleBar.hidden = true;
+  }
+
   $("total").textContent = fmt(s.vouchers_in.length ? s.remaining : s.total);
 
   const empty = !s.items.length;
+  const scaleLocked = Boolean(scale && scale.locked);
   $("pay").innerHTML = !empty && s.remaining === 0
-    ? `<button class="primary big wide" id="finish">${t("finishVoucher")}</button>`
-    : `<button class="primary big" id="cash" ${empty ? "disabled" : ""}>${t("payCash")}</button>
-       <button class="primary big" id="card" ${empty ? "disabled" : ""}>${t("payCard")}</button>
+    ? `<button class="primary big wide" id="finish" ${scaleLocked ? "disabled" : ""}>${t("finishVoucher")}</button>`
+    : `<button class="primary big" id="cash" ${empty || scaleLocked ? "disabled" : ""}>${t("payCash")}</button>
+       <button class="primary big" id="card" ${empty || scaleLocked ? "disabled" : ""}>${t("payCard")}</button>
        <button class="danger wide" id="clear" ${empty && !s.vouchers_in.length ? "disabled" : ""}>${t("clearBasket")}</button>`;
   $("cash") && ($("cash").onclick = () => act("/api/pay/cash"));
   $("card") && ($("card").onclick = () => act("/api/pay/card"));
@@ -239,7 +272,24 @@ function buildSim() {
   };
   api("/api/sim/receipt").then((r) => showPaper(r.paper));
   buildScanChips();
+  buildScaleSim();
   $("simToggle").onclick = () => $("kiosk").classList.toggle("with-sim");
+}
+
+function buildScaleSim() {
+  $("simScaleBtns").innerHTML = `
+    <button id="simScaleMatch">${esc(t("simScaleMatch"))}</button>
+    <button id="simScaleBag">${esc(t("simScaleBag"))}</button>
+    <button id="simScaleExtra">${esc(t("simScaleExtra"))}</button>
+    <button id="simScaleRemove">${esc(t("simScaleRemove"))}</button>
+    <button id="simScaleEmpty">${esc(t("simScaleEmpty"))}</button>
+    <button id="simScaleFault">${esc(t("simScaleFault"))}</button>`;
+  $("simScaleMatch").onclick = () => act("/api/sim/scale/match");
+  $("simScaleBag").onclick = () => act("/api/sim/scale/delta", { grams: 150 });
+  $("simScaleExtra").onclick = () => act("/api/sim/scale/delta", { grams: 250 });
+  $("simScaleRemove").onclick = () => act("/api/sim/scale/delta", { grams: -250 });
+  $("simScaleEmpty").onclick = () => act("/api/sim/scale/clear");
+  $("simScaleFault").onclick = () => act("/api/sim/scale/fault", { on: !S?.devices?.scale_fault });
 }
 
 function buildScanChips() {
@@ -275,6 +325,19 @@ function renderSim() {
   $("simFault").textContent = d.dispenser_fault ? t("simFault", pick(d.dispenser_fault, d.dispenser_fault_fr)) : "";
   $("simCard").classList.toggle("on", d.card_mode !== "approve");
   $("simCard").textContent = d.card_mode === "approve" ? t("simCardOk") : t("simCardNo");
+  const scale = S.session.scale;
+  if ($("simScaleBtns").children.length) {
+    $("simScaleMatch").textContent = t("simScaleMatch");
+    $("simScaleBag").textContent = t("simScaleBag");
+    $("simScaleExtra").textContent = t("simScaleExtra");
+    $("simScaleRemove").textContent = t("simScaleRemove");
+    $("simScaleEmpty").textContent = t("simScaleEmpty");
+    $("simScaleFault").classList.toggle("on", Boolean(d.scale_fault));
+    $("simScaleFault").textContent = d.scale_fault ? t("simScaleFaultOn") : t("simScaleFault");
+  }
+  $("simScaleReadout").textContent = scale && scale.enabled
+    ? `${t("scaleMeasured")}: ${fmtWeight(scale.measured_g)} / ${t("scaleExpected")}: ${fmtWeight(scale.expected_g)}`
+    : "";
 }
 
 // ---------------------------------------------------------------- start

@@ -17,7 +17,7 @@ The drivers are built from the published protocols and tested against emulators 
 | Hopper cipher codes | Some hoppers refuse to pay without one. | Add per model once the hopper is chosen. |
 | Time model is a guess | The seconds per step in the day simulation are rough. | Time real people at a real or mock lane and put the figures in `Assumptions`. |
 | One lane per server | Shops have several lanes and one staff view. | A shared back office listing lanes. |
-| No weighing, bagging area scale, age checks, promotions or VAT on receipts | Standard in real self checkouts. | Outside the cash question this prototype answers. |
+| No weighing, bagging area scale, age checks, promotions or VAT on receipts | Standard in real self checkouts. | Bagging area security scale verification (`SimBaggingScale`, own-bag tare, staff override) is now built and simulated; real load-cell driver, age checks, promotions, and VAT remain next steps. |
 | Till certification | A shop in France needs NF525 (or equivalent) certified till software. | The sealed log is the base mechanism; certification is a separate process. |
 
 ## Paused on request
