@@ -102,6 +102,14 @@ header.bar button { background: #353b42; border-color: #444b53; color: #f1f3f5; 
 .scale-bar button { padding: 7px 12px; font-size: .85rem; }
 .total-row { display: flex; justify-content: space-between; align-items: baseline; border-top: 2px solid var(--text); padding-top: 14px; margin-top: 8px; }
 .total-row .amount { font-size: 2rem; font-weight: 700; }
+.vat-line { display: flex; justify-content: flex-end; gap: 14px; font-size: .85rem; margin-top: 4px; }
+.card-modal-box { width: min(420px, 92vw); display: flex; flex-direction: column; gap: 14px; text-align: center; }
+.card-modal-box h2 { margin: 0; font-size: 1.2rem; }
+.card-modal-box .due { font-size: 2.3rem; }
+.card-modal-box .pin-input {
+  width: 100%; font: inherit; font-size: 1.6rem; letter-spacing: 8px; text-align: center;
+  padding: 10px; border: 1px solid var(--line); border-radius: 10px;
+}
 
 .side { flex: 1; display: flex; flex-direction: column; gap: 16px; min-width: 300px; }
 .scan input { width: 100%; font: inherit; font-size: 1.1rem; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; }

@@ -121,6 +121,11 @@ class Weight(BaseModel):
     grams: int
 
 
+class CardPay(BaseModel):
+    method: str = "auto"
+    pin: str | None = None
+
+
 async def run(coro):
     try:
         await coro
@@ -198,20 +203,23 @@ async def pay_cash():
 
 
 @app.post("/api/pay/card")
-async def pay_card():
+async def pay_card(body: CardPay | None = None):
+    method = body.method if body else "auto"
+    pin = body.pin if body else None
     # Card authorisation takes a few seconds; answer now, updates follow on the socket.
     async def go():
         try:
-            await lane.pay_card()
+            await lane.pay_card(method=method, pin=pin)
         except LaneError:
             pass
     if lane.session.state not in ("scanning", "cash") or lane.session.remaining == 0:
         raise HTTPException(409, {"en": "Nothing to pay by card", "fr": fr("Nothing to pay by card")})
-    if lane.session.state == "scanning":
-        try:
+    try:
+        if lane.session.state == "scanning":
             lane.check_scale_ready()
-        except LaneError as e:
-            raise HTTPException(409, {"en": str(e), "fr": fr(str(e))})
+        lane.validate_card_payment(lane.session.remaining, method, pin)
+    except LaneError as e:
+        raise HTTPException(409, {"en": str(e), "fr": fr(str(e))})
     asyncio.create_task(go())
     return lane.customer_view()
 

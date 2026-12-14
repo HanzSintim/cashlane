@@ -34,6 +34,9 @@ EXACT = {
     "Bag is too heavy to tare automatically. Please ask staff for help.": "Sac trop lourd pour une tare automatique. Veuillez appeler le personnel.",
     "Own bag registered. You can start scanning.": "Sac personnel enregistré. Vous pouvez scanner vos articles.",
     "Bagging weight approved by staff.": "Poids en zone d'ensachage validé par le personnel.",
+    "Contactless limit is €50.00. Please insert your card and enter your PIN.": "Plafond sans contact de 50,00 € dépassé. Insérez votre carte et saisissez votre code PIN.",
+    "Please enter a valid 4-digit card PIN.": "Veuillez saisir un code PIN valide à 4 chiffres.",
+    "Unknown card payment method.": "Mode de paiement par carte inconnu.",
 }
 
 PATTERNS = [

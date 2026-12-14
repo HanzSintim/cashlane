@@ -31,6 +31,7 @@ from .printer import EscPosPrinter, sale_receipt
 from .profiles import Profile
 
 VOUCHER_PREFIX = "CL-"
+NFC_LIMIT_CENTS = 5000
 
 # What the lane is busy doing, in words a customer understands.
 BUSY_EN = {
@@ -62,6 +63,7 @@ class Session:
     cash_in: list[int] = field(default_factory=list)
     card_paid: int = 0
     card_ref: str | None = None
+    card_method: str | None = None
     vouchers_in: list[dict] = field(default_factory=list)
     change_due: int = 0
     change_given: dict[int, int] = field(default_factory=dict)
@@ -92,6 +94,24 @@ class Session:
     @property
     def remaining(self) -> int:
         return max(0, self.total - self.paid)
+
+    @property
+    def vat_summary(self) -> dict:
+        by_rate: dict[int, int] = {}
+        for i in self.items:
+            bps = int(i.get("vat_bps", 2000))
+            by_rate[bps] = by_rate.get(bps, 0) + i["price"] * i["qty"]
+        rates = []
+        sum_ht = 0
+        sum_vat = 0
+        for bps in sorted(by_rate):
+            ttc = by_rate[bps]
+            ht = round(ttc * 10000 / (10000 + bps))
+            vat = ttc - ht
+            sum_ht += ht
+            sum_vat += vat
+            rates.append({"bps": bps, "ht": ht, "vat": vat, "ttc": ttc})
+        return {"ht": sum_ht, "vat": sum_vat, "ttc": self.total, "rates": rates}
 
 
 class LaneError(Exception):
@@ -254,6 +274,7 @@ class Lane:
                                                    "price": product["price"],
                                                    "weight_g": int(product.get("weight_g", 0)),
                                                    "skip_scale": bool(product.get("skip_scale", False)),
+                                                   "vat_bps": int(product.get("vat_bps", 2000)),
                                                    "qty": 1})
                     self.message = None
         await self.broadcast()
@@ -430,7 +451,21 @@ class Lane:
                       fr=f"Paiement en espèces commencé, {fmt_fr(self.session.remaining)} à payer")
         await self.broadcast()
 
-    async def pay_card(self) -> None:
+    def validate_card_payment(self, amount: int, method: str = "auto", pin: str | None = None) -> str:
+        """Enforce French CB rules: NFC <= 50.00 EUR, EMV chip + 4-digit PIN above."""
+        if method == "auto":
+            return "nfc" if amount <= NFC_LIMIT_CENTS else "emv_pin"
+        if method == "nfc":
+            if amount > NFC_LIMIT_CENTS:
+                raise LaneError("Contactless limit is €50.00. Please insert your card and enter your PIN.")
+            return "nfc"
+        if method == "emv_pin":
+            if not (isinstance(pin, str) and len(pin) == 4 and pin.isdigit()):
+                raise LaneError("Please enter a valid 4-digit card PIN.")
+            return "emv_pin"
+        raise LaneError("Unknown card payment method.")
+
+    async def pay_card(self, method: str = "auto", pin: str | None = None) -> None:
         async with self._lock:
             self._require("scanning", "cash")
             s = self.session
@@ -438,11 +473,12 @@ class Lane:
                 raise LaneError("Nothing to pay")
             if s.state == "scanning":
                 self.check_scale_ready()
+            amount = s.remaining
+            resolved_method = self.validate_card_payment(amount, method, pin)
             came_from = s.state
             await self.acceptor.disable()
             s.state = "card"
             self.message = None
-            amount = s.remaining
             self._log(f"Card payment of {fmt(amount)} started", fr=f"Paiement par carte de {fmt_fr(amount)} commencé")
         await self.broadcast()
 
@@ -452,7 +488,11 @@ class Lane:
             if ok:
                 s.card_paid += amount
                 s.card_ref = ref
-                self._log(f"Card approved {fmt(amount)} ({ref})", "ok", fr=f"Carte acceptée {fmt_fr(amount)} ({ref})")
+                s.card_method = resolved_method
+                mode_en = "NFC" if resolved_method == "nfc" else "EMV + PIN"
+                mode_fr = "Sans contact NFC" if resolved_method == "nfc" else "Puce EMV + PIN"
+                self._log(f"Card approved {fmt(amount)} ({mode_en}, {ref})", "ok",
+                          fr=f"Carte acceptée {fmt_fr(amount)} ({mode_fr}, {ref})")
                 await self._finish()
             else:
                 s.state = came_from
@@ -677,8 +717,9 @@ class Lane:
         s = self.session
         tx = {
             "id": s.id, "lane": self.lane_id, "ts": time.time(), "cancelled": s.cancelled,
-            "items": s.items, "total": s.total, "cash_in": s.cash_in, "card_paid": s.card_paid,
-            "card_ref": s.card_ref, "vouchers_in": s.vouchers_in,
+            "items": s.items, "total": s.total, "vat": s.vat_summary,
+            "cash_in": s.cash_in, "card_paid": s.card_paid,
+            "card_ref": s.card_ref, "card_method": s.card_method, "vouchers_in": s.vouchers_in,
             "change_due": s.change_due, "change_given": {str(k): v for k, v in s.change_given.items()},
             "voucher_out": s.voucher_out["code"] if s.voucher_out else None,
             "rounding_gift": s.rounding_gift,
@@ -853,7 +894,9 @@ class Lane:
             "lane": self.lane_id,
             "session": {
                 "id": s.id, "state": s.state, "lang": s.lang, "items": s.items, "total": s.total,
+                "vat": s.vat_summary,
                 "cash_in": s.cash_in, "cash_total": s.cash_total, "card_paid": s.card_paid,
+                "card_method": s.card_method, "nfc_limit": NFC_LIMIT_CENTS,
                 "vouchers_in": s.vouchers_in, "paid": s.paid, "remaining": s.remaining,
                 "change_due": s.change_due,
                 "change_given": [{"denom": d, "count": n} for d, n in sorted(s.change_given.items(), reverse=True)],
